@@ -62,8 +62,14 @@ describe('services/science - create 校验与审核状态机', () => {
   });
 
   it('缺少必填项 -> INVALID_PARAM', async () => {
-    const r = await services.science.create(validPost({ cover: '' }));
+    const r = await services.science.create(validPost({ title: '' }));
     expect(r.code).toBe(ERROR_CODE.INVALID_PARAM);
+  });
+
+  it('封面选填：不传封面也能发布并自动补占位图', async () => {
+    const r = await services.science.create(validPost({ cover: '' }));
+    expect(r.code).toBe(ERROR_CODE.SUCCESS);
+    expect(r.data.post.cover).toBeTruthy();
   });
 
   it('非法分类 -> INVALID_PARAM', async () => {
@@ -84,6 +90,43 @@ describe('services/science - 未登录拒绝', () => {
     uni.removeStorageSync('token');
     const r = await services.science.create(validPost());
     expect(r.code).toBe(ERROR_CODE.UNAUTHORIZED);
+  });
+});
+
+describe('services/science - 按内容自动归类', () => {
+  beforeEach(async () => {
+    await loginAndBind('13800009999');
+  });
+
+  it('喂养主题 -> feeding 且 classified=true', async () => {
+    const r = await services.science.create({
+      title: '幼猫换粮经验',
+      content: '猫粮要按 7 天逐步过渡，少食多餐，注意饮水',
+      cover: '',
+    });
+    expect(r.code).toBe(ERROR_CODE.SUCCESS);
+    expect(r.data.category).toBe(SCIENCE_CATEGORY.FEEDING);
+    expect(r.data.classified).toBe(true);
+  });
+
+  it('健康主题 -> health', async () => {
+    const r = await services.science.create({
+      title: '猫咪疫苗与驱虫记录',
+      content: '接种疫苗后观察过敏反应，定期驱虫，便秘时及时就医',
+      cover: '',
+    });
+    expect(r.data.category).toBe(SCIENCE_CATEGORY.HEALTH);
+  });
+
+  it('主题不明确 -> other 且 classified=false', async () => {
+    const r = await services.science.create({
+      title: '养宠碎碎念',
+      content: '今天心情不错，记录一下日常',
+      cover: '',
+    });
+    expect(r.code).toBe(ERROR_CODE.SUCCESS);
+    expect(r.data.category).toBe(SCIENCE_CATEGORY.OTHER);
+    expect(r.data.classified).toBe(false);
   });
 });
 
