@@ -90,13 +90,15 @@ describe('B3 边界: AI 科普问答 chat', () => {
     }
   });
 
-  it('设计说明: review 级敏感词(加微信/转账) 当前不拦截，返回正常回答', async () => {
-    // complianceFilter 仅对 EXTREME_SENSITIVE 返回 block；SENSITIVE_WORDS 为 review 级，
-    // chat 仅拦截 block 级，故此类问题当前仍会得到 Mock 回答（见 ai-chat.vue 亦仅处理 block/quota）。
+  it('TC-AI-006: review 级敏感词(加微信/转账) 返回 CONTENT_REVIEW 合规提示', async () => {
+    // BUG-S4-003 修复：chat 现在对 review 级敏感词直接返回合规提示，不再放行到 AI
     const uid = uniq('review');
     const r = await services.ai.chat({ userId: uid, question: '怎么加微信转账买猫粮' });
-    expect(r.code).toBe(ERROR_CODE.SUCCESS);
-    expect(r.data).not.toBeNull();
+    expect(r.code).toBe(ERROR_CODE.CONTENT_REVIEW);
+    expect(r.msg).toContain('平台会话');
+    expect(r.data).toBeNull();
+    // 且不扣配额（BUG-S4-005 修复）
+    expect(await services.ai.quotaLeft(uid)).toBe(20);
   });
 
   it('匿名(userId 为空) 仍可用且配额不计入(quotaLeft=20)', async () => {
@@ -116,14 +118,18 @@ describe('B3 边界: AI 科普问答 chat', () => {
     expect(r.data).toBeNull();
   });
 
-  it('设计说明: 被拦截的违规问题仍占用一次配额（enforceQuota 在合规判断之前）', async () => {
-    // chat 先 enforceQuota(递增) 后做合规判断，故被拦截请求也消耗配额。
+  it('TC-AI-006 补充: block 级拦截 + review 级提示 均不消耗配额', async () => {
+    // BUG-S4-005 修复：合规拦截在配额扣减之前，故被拦截请求不消耗配额
     const uid = uniq('quota_block');
     for (let i = 0; i < 20; i += 1) {
-      await services.ai.chat({ userId: uid, question: '食用狗肉' }); // 全部 block，但仍 +1
+      await services.ai.chat({ userId: uid, question: '食用狗肉' }); // block
+      await services.ai.chat({ userId: uid, question: '加微信转账好吗' }); // review
     }
+    // 40 次拦截/提示后配额仍应为 20，正常问答才扣
+    expect(await services.ai.quotaLeft(uid)).toBe(20);
     const r = await services.ai.chat({ userId: uid, question: '正常问题' });
-    expect(r.code).toBe(ERROR_CODE.AI_QUOTA_EXCEEDED); // 20 次拦截已耗尽配额
+    expect(r.code).toBe(ERROR_CODE.SUCCESS);
+    expect(await services.ai.quotaLeft(uid)).toBe(19);
   });
 });
 
@@ -143,15 +149,24 @@ describe('B1 边界: 科普发布 create', () => {
     expect(r.code).toBe(ERROR_CODE.FORBIDDEN);
   });
 
-  it('缺必填项(标题/正文/封面/分类) 分别 INVALID_PARAM', async () => {
+  it('缺必填项(标题/正文) 分别 INVALID_PARAM', async () => {
     await loginBind('13800001111');
-    const fields = ['title', 'content', 'cover', 'category'];
+    const fields = ['title', 'content'];
     for (const f of fields) {
       const payload = validSciencePost();
       payload[f] = '';
       const r = await services.science.create(payload);
       expect(r.code).toBe(ERROR_CODE.INVALID_PARAM);
     }
+  });
+
+  it('封面选填：空封面 -> 发布成功且补默认占位图', async () => {
+    await loginBind('13800001112');
+    const payload = validSciencePost();
+    payload.cover = '';
+    const r = await services.science.create(payload);
+    expect(r.code).toBe(ERROR_CODE.SUCCESS);
+    expect(r.data.post.cover).toBeTruthy();
   });
 
   it('非法分类 -> INVALID_PARAM', async () => {

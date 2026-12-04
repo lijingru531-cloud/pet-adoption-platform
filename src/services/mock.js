@@ -20,6 +20,7 @@ import {
   SCIENCE_REVIEW_STATUS,
   SCIENCE_CATEGORY,
 } from '@/constants/enum';
+import { PLACEHOLDER_COVER } from '@/constants/appInfo';
 
 const users = collection('users');
 const posts = collection('pet_posts');
@@ -31,6 +32,58 @@ const reviewRecords = collection('review_records');
 const favorites = collection('favorites');
 const appeals = collection('appeals');
 const science = collection('science_posts');
+
+/**
+ * 科普经验贴主题关键词表（用于按内容自动归类到科普标签）
+ */
+const SCIENCE_TOPIC_KEYWORDS = {
+  [SCIENCE_CATEGORY.FEEDING]: [
+    '喂养', '喂食', '猫粮', '狗粮', '换粮', '零食', '罐头', '饮水', '喝水',
+    '幼猫', '幼犬', '奶粉', '营养', '挑食', '食欲', '主食', '辅食',
+  ],
+  [SCIENCE_CATEGORY.HEALTH]: [
+    '疫苗', '驱虫', '绝育', '生病', '呕吐', '腹泻', '拉稀', '便秘', '软便',
+    '发烧', '感冒', '咳嗽', '皮肤', '耳螨', '口臭', '结石', '手术', '伤口',
+    '兽医', '医院', '用药', '真菌', '结石',
+  ],
+  [SCIENCE_CATEGORY.BEHAVIOR]: [
+    '训练', '定点', '排便训练', '咬人', '乱叫', '应激', '社交', '习惯',
+    '服从', '牵引', '乱尿', '拆家', '焦虑', '打闹', '适应',
+  ],
+  [SCIENCE_CATEGORY.ADOPTION]: [
+    '领养', '收养', '送养', '救助', '回访', '协议', '接回家', '新家', '磨合期',
+  ],
+};
+
+/**
+ * 按标题+正文的主题关键词推断科普分类
+ * @param {string} text 标题与正文拼接文本
+ * @returns {{ category: string, confident: boolean }} confident=false 表示分类不明确
+ */
+export function classifyScienceTopic(text = '') {
+  const t = String(text);
+  let best = SCIENCE_CATEGORY.OTHER;
+  let bestScore = 0;
+  let tied = false;
+
+  Object.keys(SCIENCE_TOPIC_KEYWORDS).forEach((cat) => {
+    const score = SCIENCE_TOPIC_KEYWORDS[cat].reduce(
+      (n, w) => n + (t.includes(w) ? 1 : 0),
+      0,
+    );
+    if (score > bestScore) {
+      bestScore = score;
+      best = cat;
+      tied = false;
+    } else if (score === bestScore && score > 0) {
+      tied = true;
+    }
+  });
+
+  // 无任何主题词命中视为分类不明确
+  if (bestScore === 0) return { category: SCIENCE_CATEGORY.OTHER, confident: false };
+  return { category: best, confident: !tied };
+}
 
 /** 当前登录用户（token 即 userId，Mock 简化） */
 function currentUser() {
@@ -85,18 +138,49 @@ const mockBackend = {
         user = {
           _id: genId('u'),
           [openidField]: openid,
-          nickname: userInfo.nickName || '微信用户',
+          nickname: userInfo.nickName || `用户${openid.slice(-4)}`,
           avatar: userInfo.avatarUrl || '',
           mobile: '',
+          birthday: '',
           role: 'user',
           isMinor: false,
           ageVerified: false,
           status: 'active',
+          loginCount: 0,
+          lastLoginAt: 0,
           createdAt: Date.now(),
           updatedAt: Date.now(),
         };
         users.insert(user);
+      } else {
+        // 老用户：如果本次传了更完整的昵称/头像，自动更新
+        const patch = {};
+        if (userInfo.nickName && userInfo.nickName !== '微信用户' && user.nickname === '微信用户') {
+          patch.nickname = userInfo.nickName;
+        }
+        if (userInfo.avatarUrl && !user.avatar) {
+          patch.avatar = userInfo.avatarUrl;
+        }
+        patch.loginCount = (user.loginCount || 0) + 1;
+        patch.lastLoginAt = Date.now();
+        patch.updatedAt = Date.now();
+        user = users.update(user._id, patch);
       }
+
+      // 自动根据 birthday 计算 isMinor
+      if (user.birthday) {
+        const b = new Date(user.birthday);
+        if (!Number.isNaN(b.getTime())) {
+          const now = new Date();
+          let age = now.getFullYear() - b.getFullYear();
+          const m = now.getMonth() - b.getMonth();
+          if (m < 0 || (m === 0 && now.getDate() < b.getDate())) age -= 1;
+          if (user.isMinor !== age < 18) {
+            user = users.update(user._id, { isMinor: age < 18, updatedAt: Date.now() });
+          }
+        }
+      }
+
       storage.set('token', user._id);
       storage.set('user', user);
       return ok({ token: user._id, user, needBindMobile: !user.mobile });
@@ -134,11 +218,25 @@ const mockBackend = {
     async updateProfile(patch = {}) {
       const user = currentUser();
       if (!user) return fail(ERROR_CODE.UNAUTHORIZED);
-      const allowed = ['nickname', 'avatar', 'birthday', 'city', 'bio'];
+      const allowed = ['nickname', 'avatar', 'birthday', 'province', 'city', 'district', 'address', 'bio'];
       const next = {};
       allowed.forEach((k) => {
         if (patch[k] !== undefined) next[k] = patch[k];
       });
+      // 保存 birthday 后自动计算 isMinor
+      if (next.birthday !== undefined) {
+        const b = new Date(next.birthday);
+        if (!Number.isNaN(b.getTime())) {
+          const now = new Date();
+          let age = now.getFullYear() - b.getFullYear();
+          const m = now.getMonth() - b.getMonth();
+          if (m < 0 || (m === 0 && now.getDate() < b.getDate())) age -= 1;
+          next.isMinor = age < 18;
+        } else if (!next.birthday) {
+          // 清空 birthday 时重置为未成年（保守策略）
+          next.isMinor = true;
+        }
+      }
       next.updatedAt = Date.now();
       const updated = users.update(user._id, next);
       storage.set('user', updated);
@@ -330,20 +428,30 @@ const mockBackend = {
       if (!user) return fail(ERROR_CODE.UNAUTHORIZED);
       if (!user.mobile) return fail(ERROR_CODE.FORBIDDEN, '请先绑定手机号后再发布');
       // 必填校验
-      const required = ['title', 'category', 'cover', 'content'];
+      const required = ['title', 'content'];
       for (const k of required) {
         if (!payload[k]) return fail(ERROR_CODE.INVALID_PARAM, `缺少必填项：${k}`);
       }
-      if (!Object.values(SCIENCE_CATEGORY).includes(payload.category)) {
-        return fail(ERROR_CODE.INVALID_PARAM, '科普分类不合法');
+      // 分类：优先采用显式指定且合法的分类，否则按内容主题自动归类
+      let category = payload.category;
+      let classified = true;
+      if (category) {
+        if (!Object.values(SCIENCE_CATEGORY).includes(category)) {
+          return fail(ERROR_CODE.INVALID_PARAM, '科普分类不合法');
+        }
+      } else {
+        const inferred = classifyScienceTopic(`${payload.title}\n${payload.content}`);
+        category = inferred.category;
+        classified = inferred.confident;
       }
+      const meta = { category, classified };
 
       const post = {
         _id: genId('sci'),
         authorId: user._id,
         title: payload.title,
-        category: payload.category,
-        cover: payload.cover,
+        category,
+        cover: payload.cover || PLACEHOLDER_COVER,
         content: payload.content,
         summary: '',
         tags: [],
@@ -367,11 +475,11 @@ const mockBackend = {
           content: `您的科普帖因「${r.reason}」未通过审核已被拦截，可修改后重新发布或申诉。`,
           relatedId: post._id,
         });
-        return ok({ postId: post._id, status: SCIENCE_REVIEW_STATUS.BLOCKED, post: updated });
+        return ok({ postId: post._id, status: SCIENCE_REVIEW_STATUS.BLOCKED, ...meta, post: updated });
       }
       if (r.aiResult === 'review') {
         const updated = science.update(post._id, { status: SCIENCE_REVIEW_STATUS.REVIEW });
-        return ok({ postId: post._id, status: SCIENCE_REVIEW_STATUS.REVIEW, post: updated });
+        return ok({ postId: post._id, status: SCIENCE_REVIEW_STATUS.REVIEW, ...meta, post: updated });
       }
       // 通过：生成摘要/标签（D3）
       const sum = await generateSummary(text);
@@ -380,7 +488,7 @@ const mockBackend = {
         summary: sum.data.summary,
         tags: sum.data.tags,
       });
-      return ok({ postId: post._id, status: SCIENCE_REVIEW_STATUS.PASS, post: updated });
+      return ok({ postId: post._id, status: SCIENCE_REVIEW_STATUS.PASS, ...meta, post: updated });
     },
 
     /**
@@ -649,11 +757,14 @@ const mockBackend = {
   report: {
     /**
      * 创建举报（A8/E6），进入 AI + 人工复核队列占位
+     * E6 科普举报专项：targetType='science' 的举报标记 priority='high' 进入优先队列
      */
     async create({ targetType, targetId, reason, detail = '' }) {
       const user = currentUser();
       if (!user) return fail(ERROR_CODE.UNAUTHORIZED);
       if (!Object.values(REPORT_REASON).includes(reason)) return fail(ERROR_CODE.INVALID_PARAM, '请选择举报原因');
+      // E6：科普举报进入优先队列（priority='high'）
+      const priority = targetType === 'science' ? 'high' : 'normal';
       const report = reports.insert({
         _id: genId('rep'),
         reporterId: user._id,
@@ -664,6 +775,7 @@ const mockBackend = {
         status: 'pending',
         aiResult: '',
         handlerId: '',
+        priority,
         createdAt: Date.now(),
       });
       // AI 复核目标内容（示例：帖子）
@@ -691,9 +803,14 @@ const mockBackend = {
       return ok({ reportId: report._id, aiResult: r.aiResult });
     },
 
-    /** 复核队列（运营端，SLA 24h；Mock 返回全部 pending） */
+    /** 复核队列（运营端，SLA 24h；Mock 返回全部 pending，high 优先） */
     async list() {
       const list = reports.all().filter((r) => r.status === 'pending');
+      list.sort((a, b) => {
+        if (a.priority === 'high' && b.priority !== 'high') return -1;
+        if (b.priority === 'high' && a.priority !== 'high') return 1;
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
       return ok(list);
     },
 
@@ -722,66 +839,78 @@ const mockBackend = {
     },
   },
 
-  // ===================== 全局统一搜索（Sprint3） =====================
-  search: async ({ keyword = '', page = 1, pageSize = 10 } = {}) => {
-    const kw = String(keyword || '').toLowerCase().trim();
-    if (!kw) {
-      return ok({ list: [], total: 0, page, pageSize, postTotal: 0, scienceTotal: 0 });
-    }
-
-    // 1. 搜索领养帖（仅公开：status=adoptable + aiReviewStatus=pass）
-    let postHits = posts.all().filter(
-      (p) => p.status === POST_STATUS.ADOPTABLE && p.aiReviewStatus === AI_REVIEW_STATUS.PASS
-    );
-    if (kw) {
-      postHits = postHits.filter((p) =>
-        [p.breed, p.summary, p.personality, (p.location || {}).city, (p.aiTags || []).join(' ')]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-          .includes(kw)
-      );
-    }
-    const postTotal = postHits.length;
-    postHits = postHits
-      .sort((a, b) => b.createdAt - a.createdAt)
-      .map((p) => ({
-        ...p,
-        _type: 'post',
-        _typeLabel: '领养',
-        cover: (p.photos && p.photos[0]) || '',
-      }));
-
-    // 2. 搜索科普帖（仅公开：status=pass）
-    let scienceHits = science.all().filter((p) => p.status === SCIENCE_REVIEW_STATUS.PASS);
-    if (kw) {
-      scienceHits = scienceHits.filter((p) =>
-        [p.title, p.summary, p.content, (p.tags || []).join(' ')]
-          .filter(Boolean)
-          .join(' ')
-          .toLowerCase()
-          .includes(kw)
-      );
-    }
-    const scienceTotal = scienceHits.length;
-    scienceHits = scienceHits
-      .sort((a, b) => b.createdAt - a.createdAt)
-      .map((p) => {
-        const a = users.getById(p.authorId);
-        return {
-          ...p,
-          _type: 'science',
-          _typeLabel: '科普',
-          author: a ? { _id: a._id, nickname: a.nickname, avatar: a.avatar } : null,
-        };
+  // ===================== 误判申诉（S4-F3 / D2） =====================
+  appeal: {
+    /**
+     * 发起申诉
+     * @param {{reviewRecordId?:string, postId?:string, reason:string, detail:string}} params
+     */
+    async create({ reviewRecordId = '', postId = '', reason = '', detail = '' }) {
+      const user = currentUser();
+      if (!user) return fail(ERROR_CODE.UNAUTHORIZED);
+      if (!reason.trim()) return fail(ERROR_CODE.INVALID_PARAM, '请说明申诉原因');
+      if (!detail.trim()) return fail(ERROR_CODE.INVALID_PARAM, '请提供详细说明');
+      const appeal = appeals.insert({
+        _id: genId('apl'),
+        userId: user._id,
+        reviewRecordId,
+        postId,
+        reason: reason.trim(),
+        detail: detail.trim(),
+        status: 'pending', // pending → reviewed → approved / rejected
+        handlerId: '',
+        handlerNote: '',
+        createdAt: Date.now(),
+        reviewedAt: 0,
       });
+      // 通知运营 & 通知用户已受理
+      pushNotification({
+        userId: user._id,
+        type: 'appeal',
+        content: '您的申诉已提交，平台将在 24h 内复核',
+        relatedId: appeal._id,
+      });
+      return ok({ appealId: appeal._id });
+    },
 
-    // 3. 合并：按 created_at 时间倒序统一排序
-    const merged = [...postHits, ...scienceHits].sort((a, b) => b.createdAt - a.createdAt);
-    const total = merged.length;
-    const paged = merged.slice((page - 1) * pageSize, page * pageSize);
+    /** 运营端查询全部待处理申诉 */
+    async list() {
+      const list = appeals.all().sort((a, b) => b.createdAt - a.createdAt);
+      return ok(list);
+    },
 
-    return ok({ list: paged, total, page, pageSize, postTotal, scienceTotal });
+    /** 查询当前用户的申诉列表 */
+    async listMine() {
+      const user = currentUser();
+      if (!user) return fail(ERROR_CODE.UNAUTHORIZED);
+      const list = appeals.all().filter((a) => a.userId === user._id).sort((a, b) => b.createdAt - a.createdAt);
+      return ok(list);
+    },
+
+    /** 运营端决策申诉 */
+    async decide({ appealId, decision, note = '' }) {
+      const appeal = appeals.getById(appealId);
+      if (!appeal) return fail(ERROR_CODE.NOT_FOUND, '申诉不存在');
+      if (!['approved', 'rejected'].includes(decision)) return fail(ERROR_CODE.INVALID_PARAM);
+      appeals.update(appealId, {
+        status: decision,
+        handlerId: 'operator',
+        handlerNote: note,
+        reviewedAt: Date.now(),
+      });
+      // 通知用户
+      pushNotification({
+        userId: appeal.userId,
+        type: 'appeal',
+        content: decision === 'approved' ? '您的申诉已通过，内容已恢复' : `您的申诉未通过：${note || '经复核，内容符合拦截规则'}`,
+        relatedId: appealId,
+      });
+      // 通过时恢复对应帖子状态
+      if (decision === 'approved' && appeal.postId) {
+        posts.update(appeal.postId, { status: 'adoptable' });
+      }
+      return ok({ ok: true });
+    },
   },
 
   // ===================== 图片审核（占位） =====================
@@ -789,8 +918,25 @@ const mockBackend = {
 };
 
 /** 首次运行注入演示数据（种子帖子 + 演示发帖人），便于离线浏览 */
+/** 种子数据本地图片（随包体一起发布，避免外链失效） */
+const SEED_ADOPT_IMAGES = {
+  post_seed_0: '/static/pets/cat-bsh.jpg',
+  post_seed_1: '/static/pets/dog-corgi.jpg',
+  post_seed_2: '/static/pets/cat-tabby.jpg',
+};
+const SEED_SCIENCE_IMAGES = {
+  sci_seed_0: '/static/pets/science-feeding_1.jpg',
+  sci_seed_1: '/static/pets/science-vet_1.jpg',
+  sci_seed_2: '/static/pets/science-vet_1.jpg',
+  sci_seed_3: '/static/pets/science-training_1.jpg',
+};
+
 export function seedMockData() {
-  if (storage.get('mock_seeded', false)) return;
+  if (storage.get('mock_seeded', false)) {
+    repairBrokenImages();
+    upgradeSeedImages();
+    return;
+  }
   const author = users.insert({
     _id: 'u_seed_author',
     openidMP: 'seed_openid',
@@ -814,7 +960,7 @@ export function seedMockData() {
       location: { city: '深圳', district: '南山区' },
       personality: '温顺亲人，喜欢晒太阳',
       reason: '因工作调动无法继续照料，希望找到负责任的领养家庭。',
-      photos: ['https://placekitten.com/400/400'],
+      photos: ['/static/pets/cat-bsh.jpg'],
     },
     {
       species: 'dog',
@@ -825,7 +971,7 @@ export function seedMockData() {
       location: { city: '广州', district: '天河区' },
       personality: '聪明忠诚，已学会基本指令',
       reason: '流浪救助犬，已完成疫苗，等待温暖的家。',
-      photos: ['https://placedog.net/400/400'],
+      photos: ['/static/pets/dog-corgi.jpg'],
     },
     {
       species: 'cat',
@@ -836,7 +982,7 @@ export function seedMockData() {
       location: { city: '深圳', district: '福田区' },
       personality: '活泼贪吃，适应力强',
       reason: '原主人出国，希望给它找个长期陪伴的家庭。',
-      photos: ['https://placekitten.com/401/401'],
+      photos: ['/static/pets/cat-tabby.jpg'],
     },
   ];
   samples.forEach((s, i) => {
@@ -856,6 +1002,48 @@ export function seedMockData() {
   // 科普示例帖（便于离线浏览分类/标签筛选/搜索）
   seedSciencePosts(author._id);
   storage.set('mock_seeded', true);
+  repairBrokenImages();
+  upgradeSeedImages();
+}
+
+/**
+ * 修复历史脏数据中的失效图片地址
+ *
+ * 早期版本的示例数据引用了 /static/mock/*.jpg 与 placekitten/placedog 外链，
+ * 前者在仓库中不存在，后者会被浏览器 ORB 策略拦截，因此统一替换为内联占位图。
+ * 仅替换已知失效来源，不影响用户自己上传的图片。
+ */
+function repairBrokenImages() {
+  const isBroken = (u) =>
+    typeof u === 'string' &&
+    (/^\/static\/mock\//.test(u) || /^https?:\/\/(placekitten|placedog)\.com\//i.test(u));
+
+  const fix = (coll, record) => {
+    const patch = {};
+    if (isBroken(record.cover)) patch.cover = PLACEHOLDER_COVER;
+    if (Array.isArray(record.photos) && record.photos.some(isBroken)) {
+      patch.photos = record.photos.map((u) => (isBroken(u) ? PLACEHOLDER_COVER : u));
+    }
+    if (Object.keys(patch).length) coll.update(record._id, patch);
+  };
+
+  posts.all().forEach((p) => fix(posts, p));
+  science.all().forEach((s) => fix(science, s));
+}
+
+/**
+ * 一次性升级：把早期种子数据的占位图替换为随包的本地宠物图
+ * （仅影响种子记录，用户自己上传的图片不受影响）
+ */
+function upgradeSeedImages() {
+  if (storage.get('mock_seed_images_v2', false)) return;
+  Object.entries(SEED_ADOPT_IMAGES).forEach(([id, url]) => {
+    if (posts.getById(id)) posts.update(id, { photos: [url] });
+  });
+  Object.entries(SEED_SCIENCE_IMAGES).forEach(([id, url]) => {
+    if (science.getById(id)) science.update(id, { cover: url });
+  });
+  storage.set('mock_seed_images_v2', true);
 }
 
 /** 注入示例科普帖（带 summary/tags/category/views），便于离线浏览与筛选演示 */
@@ -864,7 +1052,7 @@ function seedSciencePosts(authorId) {
     {
       title: '幼猫喂养的 5 个常见误区',
       category: SCIENCE_CATEGORY.FEEDING,
-      cover: 'https://placekitten.com/400/300',
+      cover: '/static/pets/science-feeding_1.jpg',
       content:
         '很多新手养猫容易踩坑：牛奶不能喂猫（多数猫乳糖不耐）；幼猫建议少量多餐，每日 3-4 次；选择优质猫粮并备足饮水；换粮需 7 天逐步过渡；注意保暖与驱虫。',
       summary: '幼猫喂养常见误区与正确做法',
@@ -874,7 +1062,7 @@ function seedSciencePosts(authorId) {
     {
       title: '狗狗疫苗时间表与注意事项',
       category: SCIENCE_CATEGORY.HEALTH,
-      cover: 'https://placedog.net/400/300',
+      cover: '/static/pets/science-vet_1.jpg',
       content:
         '狗狗 6-8 周龄接种第一针，之后每年加强；接种后观察 30 分钟有无过敏反应；未完成疫苗前尽量避免外出与接触陌生犬只。健康护理还需定期驱虫。',
       summary: '犬类疫苗接种时间与护理要点',
@@ -884,7 +1072,7 @@ function seedSciencePosts(authorId) {
     {
       title: '猫咪绝育的好处与术后护理',
       category: SCIENCE_CATEGORY.HEALTH,
-      cover: 'https://placekitten.com/401/301',
+      cover: '/static/pets/science-vet_1.jpg',
       content:
         '绝育可降低生殖疾病与走失风险，建议 6 月龄后由专业兽医评估手术。术后注意伤口护理、佩戴伊丽莎白圈、饮食清淡，并避免剧烈活动。',
       summary: '绝育益处与术后护理指南',
@@ -894,7 +1082,7 @@ function seedSciencePosts(authorId) {
     {
       title: '如何训练狗狗定点排便',
       category: SCIENCE_CATEGORY.BEHAVIOR,
-      cover: 'https://placedog.net/401/301',
+      cover: '/static/pets/science-training_1.jpg',
       content:
         '建立固定排泄点，饭后与睡醒及时带往指定位置；正确行为立即奖励零食与夸奖；出现意外勿打骂，及时清理并消除气味。耐心引导，幼犬更易养成习惯。',
       summary: '定点排便训练方法',

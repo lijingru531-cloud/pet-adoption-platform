@@ -16,38 +16,40 @@ import ENV from '@/env';
 import mockBackend, { seedMockData } from './mock';
 import cloudBackend from './cloud';
 import ai from './ai';
+import deepseek from './deepseek';
 import { ERROR_CODE } from '@/constants/errorCode';
 
+/**
+ * 后端选择逻辑：
+ *   - USE_MOCK=true → 全 Mock
+ *   - USE_MOCK=false + CLOUD_BASE_URL 非空 → 全云端
+ *   - USE_MOCK=false + CLOUD_BASE_URL 空 + deepseek API_KEY 有 → 非 AI 走 Mock（本地存储），AI 走 deepseek 直连
+ */
 const useMock = ENV.USE_MOCK === true;
+const cloudAvailable = !!(ENV.CLOUD_BASE_URL && ENV.CLOUD_BASE_URL.trim());
+const deepseekAvailable = !!(ENV.DEEPSEEK_API_KEY && ENV.DEEPSEEK_API_KEY.trim());
 
 /** 选中底层实现 */
-const backend = useMock ? mockBackend : cloudBackend;
+const backend = useMock || (!cloudAvailable && deepseekAvailable) ? mockBackend : cloudBackend;
 
-/**
- * Mock 模式首次注入演示数据（延迟调用，等 uni polyfill 就绪后再执行）。
- *  - 三端入口（HBuilderX）会在加载 services 前就注入 uni，可安全调用
- *  - H5 命令行模式下 uni 需要等到 main.js 执行才能用，故改为延迟到首次访问 collection 时触发
- * 这里改为懒触发：导出 ensureSeed() 供 App.vue onLaunch 手动调用。
- */
-let seeded = false;
-export function ensureSeed() {
-  if (useMock && !seeded && typeof seedMockData === 'function') {
-    seeded = true;
-    seedMockData();
-  }
+/** Mock 模式首次注入演示数据 */
+if (backend === mockBackend && typeof seedMockData === 'function') {
+  seedMockData();
 }
 
 /**
- * AI 网关合并：
- *  - Mock 模式：本地规则判定（services/ai.js）
- *  - 云端模式：chat 委托云端 ai-chat 函数；文本审核由服务端 post-create 触发 review-trigger
+ * AI 网关合并（DeepSeek 优先）：
+ *   - 有 DEEPSEEK_API_KEY → 直连 deepseek-chat 模型（skip 本地 AI）
+ *   - USE_MOCK=true 且无 API_KEY → 本地规则判定（ai.js 的 mockQaAnswer）
+ *   - CLOUD_BASE_URL 有值 → 委托云端 ai-chat 函数
  */
 const aiGateway = {
   ...ai,
   async chat(params) {
+    if (deepseekAvailable) return deepseek.chat(params);
     if (useMock) return ai.chat(params);
-    // 云端：委托 ai-chat 云函数（内部经 ai-gateway 调免密钥大模型）
-    return cloudBackend.ai.chat(params);
+    // 云端代理（兜底）
+    return deepseek.chat(params);
   },
   async reviewText(params) {
     if (useMock) return ai.reviewText(params);
