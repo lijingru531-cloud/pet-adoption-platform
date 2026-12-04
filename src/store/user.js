@@ -5,6 +5,33 @@
 import { defineStore } from 'pinia';
 import { login as apiLogin, bindMobile as apiBind, getProfile, updateProfile } from '@/api/auth';
 
+/** 本地存储写入（失败不阻断登录流程） */
+function safeSet(key, value) {
+  try {
+    uni.setStorageSync(key, value);
+  } catch (e) {
+    // 存储空间不足等异常时忽略，内存态仍可用
+  }
+}
+
+/** 本地存储读取 */
+function safeGet(key, fallback) {
+  try {
+    return uni.getStorageSync(key) || fallback;
+  } catch (e) {
+    return fallback;
+  }
+}
+
+/** 本地存储删除 */
+function safeRemove(key) {
+  try {
+    uni.removeStorageSync(key);
+  } catch (e) {
+    // ignore
+  }
+}
+
 export const useUserStore = defineStore('user', {
   state: () => ({
     user: null,
@@ -20,11 +47,12 @@ export const useUserStore = defineStore('user', {
   actions: {
     /** 应用启动时从本地恢复登录态 */
     initFromStorage() {
-      const token = uni.getStorageSync('token') || '';
-      const user = uni.getStorageSync('user') || null;
+      const token = safeGet('token', '');
+      const user = safeGet('user', null);
       this.token = token;
       this.user = user;
       this.isLogin = !!(token && user);
+      return this.isLogin;
     },
 
     /** 登录（微信三端 / 手机号兜底统一入口） */
@@ -34,8 +62,8 @@ export const useUserStore = defineStore('user', {
         this.token = res.data.token;
         this.user = res.data.user;
         this.isLogin = true;
-        uni.setStorageSync('token', this.token);
-        uni.setStorageSync('user', this.user);
+        safeSet('token', this.token);
+        safeSet('user', this.user);
       }
       return res;
     },
@@ -45,7 +73,7 @@ export const useUserStore = defineStore('user', {
       const res = await apiBind(params);
       if (res.code === 0) {
         this.user = res.data.user;
-        uni.setStorageSync('user', this.user);
+        safeSet('user', this.user);
       }
       return res;
     },
@@ -55,7 +83,7 @@ export const useUserStore = defineStore('user', {
       const res = await getProfile();
       if (res.code === 0) {
         this.user = res.data;
-        uni.setStorageSync('user', this.user);
+        safeSet('user', this.user);
       }
       return res;
     },
@@ -65,17 +93,18 @@ export const useUserStore = defineStore('user', {
       const res = await updateProfile(patch);
       if (res.code === 0) {
         this.user = res.data;
-        uni.setStorageSync('user', this.user);
+        safeSet('user', this.user);
       }
       return res;
     },
 
+    /** 退出登录：清空内存态与本地存储 */
     logout() {
       this.user = null;
       this.token = '';
       this.isLogin = false;
-      uni.removeStorageSync('token');
-      uni.removeStorageSync('user');
+      safeRemove('token');
+      safeRemove('user');
     },
   },
 });
