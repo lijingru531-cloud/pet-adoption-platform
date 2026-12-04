@@ -12,14 +12,16 @@ import ENV from '@/env';
  */
 export function uploadImage(filePath) {
   if (!filePath) return Promise.resolve('');
-  if (ENV.USE_MOCK) {
-    // Mock：本地路径即作为图片标识（演示用）
+
+  // 本地直传：Mock 模式 或 云端地址未配置（演示环境降级）
+  if (ENV.USE_MOCK || !ENV.CLOUD_BASE_URL) {
     return Promise.resolve(filePath);
   }
+
   // 云端：真实上传到 WorkBuddy 文件存储
   return new Promise((resolve, reject) => {
     uni.uploadFile({
-      url: `${ENV.CLOUD_BASE_URL}/upload`,
+      url: `${ENV.CLOUD_BASE_URL.replace(/\/$/, '')}/upload`,
       filePath,
       name: 'file',
       header: { Authorization: `Bearer ${uni.getStorageSync('token') || ''}` },

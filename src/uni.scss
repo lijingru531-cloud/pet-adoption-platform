@@ -1,39 +1,60 @@
 /**
  * 全局 SCSS 变量（uView Plus 兼容）
- *
- * ⚠️ 必须在最顶部导入 uview-plus 的 SCSS 资源，否则框架内部组件
- *    引用的变量（$u-content-color）和 mixin（flex()）会报 Undefined variable/mixin。
- *    这是 uni-app + uview-plus 在 H5 build 模式下的常见配置要求。
+ * uniapp 会自动将此文件注入到每个组件的 style 块前。
  */
 
-// uview-plus SCSS 资源（变量 + mixin）
-@import '@/../node_modules/uview-plus/libs/css/mixin.scss';
+/* 先引入 uview-plus 主题变量（组件依赖的 $u-main-color 等在此定义） */
 @import '@/../node_modules/uview-plus/theme.scss';
 
-// uView Plus 基础变量（框架组件内部引用）
-$u-primary: #2979ff;
-$u-success: #19be6b;
-$u-warning: #ff9900;
-$u-error: #fa3534;
-$u-info: #909399;
+/* ============ 项目设计令牌（锦鲤朱橙 + 墨青） ============ */
+$brand: #e4572e;
+$brand-deep: #c23f1c;
+$brand-soft: #fdefe9;
+$teal: #24504d;
+$teal-soft: #e7efee;
+$ok: #2e9e7e;
+$ok-soft: #e9f7f1;
+$warn: #e8a33d;
+$warn-soft: #fdf4e5;
+$danger: #d64545;
+$danger-soft: #fbebeb;
+$ink: #1e2226;
+$ink-2: #4b5563;
+$muted: #8a9099;
+$line: #ede8e2;
+$bg: #f8f6f3;
+$card: #ffffff;
 
-$u-main-color: $u-primary;
-$u-content-color: #303133;
-$u-tips-color: #909399;
-$u-light-color: #c0c4cc;
-$u-border-color: #dcdfe6;
-$u-bg-color: #f5f6f8;
-$u-disabled-color: #c0c4cc;
+/* 圆角 / 阴影 */
+$r-s: 8rpx;
+$r-m: 12rpx;
+$r-l: 16rpx;
+$r-xl: 22rpx;
+$sh-1: 0 2rpx 4rpx rgba(30, 34, 38, 0.04), 0 8rpx 24rpx rgba(30, 34, 38, 0.05);
+$sh-2: 0 16rpx 56rpx rgba(30, 34, 38, 0.12);
 
-// 项目自定义颜色令牌
-$color-primary: #2979ff;
-$color-success: #19be6b;
-$color-bg: #f5f6f8;
-$color-text: #303133;
-$color-text-light: #909399;
+/* 覆盖 uview-plus 主题色 */
+$u-primary: $brand;
+$u-success: $ok;
+$u-warning: $warn;
+$u-error: $danger;
+$u-info: $muted;
+$u-main-color: $ink;
+$u-content-color: $ink-2;
+$u-tips-color: $muted;
+$u-light-color: #9ca3af;
+$u-border-color: $line;
+$u-bg-color: $bg;
+
+/* 兼容旧变量名 */
+$color-primary: $brand;
+$color-success: $ok;
+$color-bg: $bg;
+$color-text: $ink;
+$color-text-light: $muted;
 
 page {
-  background-color: $color-bg;
+  background-color: $bg;
   font-size: 28rpx;
-  color: $color-text;
+  color: $ink;
 }

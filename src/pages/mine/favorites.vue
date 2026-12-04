@@ -29,7 +29,7 @@ onShow(() => postStore.fetchMyFavorites());
 <style scoped lang="scss">
 .favorites {
   min-height: 100vh;
-  background: #f5f6f8;
+  background: #f8f6f3;
   padding: 16rpx;
   .loading { padding: 60rpx; display: flex; justify-content: center; }
   .list { display: grid; grid-template-columns: 1fr 1fr; gap: 16rpx; }

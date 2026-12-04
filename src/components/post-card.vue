@@ -1,20 +1,14 @@
 <template>
   <view class="post-card" @click="onClick">
-    <image class="cover" :src="cover" mode="aspectFill" lazy-load />
-    <view class="status-badge" :class="`st-${post.status}`">{{ statusLabel }}</view>
-    <view class="info">
-      <view class="title-row">
-        <text class="breed">{{ post.breed || '未知品种' }}</text>
-        <text class="gender">{{ genderLabel }}</text>
-      </view>
-      <view class="meta">
-        <text class="meta-item">{{ ageText }}</text>
-        <text class="meta-dot">·</text>
-        <text class="meta-item">{{ locationText }}</text>
-      </view>
-      <view v-if="post.summary" class="summary">{{ post.summary }}</view>
-      <view class="tags">
-        <text v-for="t in post.aiTags" :key="t" class="tag">{{ t }}</text>
+    <view class="cover">
+      <image class="cover-img" :src="cover" mode="aspectFill" lazy-load />
+      <view v-if="showStatus" class="status" :class="`st-${post.status}`">{{ statusLabel }}</view>
+    </view>
+    <view class="pbody">
+      <view class="ptitle">{{ post.breed || '未知品种' }}</view>
+      <view class="pmeta">{{ metaText }}</view>
+      <view v-if="tags.length" class="ptags">
+        <text v-for="t in tags" :key="t" class="tag ok">{{ t }}</text>
       </view>
     </view>
   </view>
@@ -22,7 +16,8 @@
 
 <script setup>
 import { computed } from 'vue';
-import { POST_STATUS_LABEL, GENDER_LABEL, SPECIES_LABEL } from '@/constants/enum';
+import { POST_STATUS_LABEL, GENDER_LABEL, HEALTH_STATUS_LABEL } from '@/constants/enum';
+import { PLACEHOLDER_COVER } from '@/constants/appInfo';
 import { formatAge, formatLocation, firstPhoto } from '@/utils/format';
 
 const props = defineProps({
@@ -30,11 +25,23 @@ const props = defineProps({
 });
 const emit = defineEmits(['click']);
 
-const cover = computed(() => firstPhoto(props.post.photos) || '');
+const cover = computed(() => firstPhoto(props.post.photos) || PLACEHOLDER_COVER);
 const statusLabel = computed(() => POST_STATUS_LABEL[props.post.status] || props.post.status);
+const showStatus = computed(() => !!props.post.status && props.post.status !== 'adoptable');
 const genderLabel = computed(() => GENDER_LABEL[props.post.gender] || '');
-const ageText = computed(() => formatAge(props.post.age));
-const locationText = computed(() => formatLocation(props.post.location));
+const metaText = computed(() =>
+  [formatAge(props.post.age), genderLabel.value, formatLocation(props.post.location)]
+    .filter(Boolean)
+    .join(' · ')
+);
+const tags = computed(() => {
+  const health = (props.post.healthStatus || [])
+    .map((k) => HEALTH_STATUS_LABEL[k])
+    .filter(Boolean)
+    .slice(0, 2);
+  if (health.length) return health;
+  return (props.post.aiTags || []).slice(0, 2);
+});
 
 function onClick() {
   emit('click', props.post);
@@ -46,60 +53,73 @@ function onClick() {
   position: relative;
   background: #fff;
   border-radius: 16rpx;
+  border: 1rpx solid #ede8e2;
   overflow: hidden;
-  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.05);
+  box-shadow: 0 2rpx 4rpx rgba(30, 34, 38, 0.04), 0 8rpx 24rpx rgba(30, 34, 38, 0.05);
+  transition: transform 0.16s ease;
+  &:active {
+    transform: scale(0.985);
+  }
   .cover {
+    position: relative;
     width: 100%;
-    height: 280rpx;
-    background: #f5f5f5;
-  }
-  .status-badge {
-    position: absolute;
-    top: 16rpx;
-    left: 16rpx;
-    padding: 4rpx 16rpx;
-    border-radius: 100rpx;
-    font-size: 22rpx;
-    color: #fff;
-    background: #19be6b;
-    &.st-pending { background: #ff9900; }
-    &.st-reserved { background: #2979ff; }
-    &.st-adopted { background: #909399; }
-    &.st-taken_down { background: #fa3534; }
-  }
-  .info {
-    padding: 16rpx 20rpx 20rpx;
-    .title-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      .breed { font-size: 30rpx; font-weight: 600; color: #303133; }
-      .gender { font-size: 24rpx; color: #909399; }
+    padding-top: 100%;
+    background: #f4efe9;
+    .cover-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
     }
-    .meta {
-      margin-top: 8rpx;
-      font-size: 24rpx;
-      color: #909399;
-      .meta-dot { margin: 0 8rpx; }
-    }
-    .summary {
-      margin-top: 10rpx;
-      font-size: 24rpx;
-      color: #606266;
-      line-height: 1.4;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    .tags { margin-top: 12rpx; display: flex; flex-wrap: wrap; gap: 8rpx; }
-    .tag {
+    .status {
+      position: absolute;
+      top: 12rpx;
+      left: 12rpx;
+      padding: 6rpx 14rpx;
+      border-radius: 999rpx;
       font-size: 20rpx;
-      color: #2979ff;
-      background: #ecf5ff;
-      padding: 2rpx 12rpx;
-      border-radius: 100rpx;
+      color: #fff;
+      background: rgba(30, 34, 38, 0.55);
+      backdrop-filter: blur(4px);
+      &.st-pending {
+        background: rgba(232, 163, 61, 0.92);
+      }
+      &.st-reserved {
+        background: rgba(36, 80, 77, 0.9);
+      }
+      &.st-adopted {
+        background: rgba(138, 144, 153, 0.9);
+      }
+      &.st-taken_down {
+        background: rgba(214, 69, 69, 0.9);
+      }
     }
+  }
+  .pbody {
+    padding: 18rpx 20rpx 22rpx;
+  }
+  .ptitle {
+    font-size: 27rpx;
+    font-weight: 700;
+    line-height: 1.35;
+    color: #1e2226;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .pmeta {
+    margin-top: 6rpx;
+    font-size: 21rpx;
+    color: #8a9099;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .ptags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8rpx;
+    margin-top: 14rpx;
   }
 }
 </style>

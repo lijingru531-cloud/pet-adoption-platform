@@ -68,7 +68,7 @@ onShow(() => {
 <style scoped lang="scss">
 .conv-list {
   min-height: 100vh;
-  background: #f5f6f8;
+  background: #f8f6f3;
   .loading { padding: 60rpx; display: flex; justify-content: center; }
   .items { padding: 16rpx; }
   .conv-item {

@@ -19,7 +19,7 @@
     }
   },
   "h5": {
-    "router": { "base": "./", "mode": "hash" },
+    "router": { "base": "/", "mode": "hash" },
     "devServer": { "port": 5173, "https": false },
     "optimization": { "treeShaking": { "enable": true } }
   },
@@ -32,10 +32,7 @@
       "postcss": true,
       "bigPackageSizeSupport": true
     },
-    "usingComponents": true,
-    "permission": {
-      "scope.userLocation": { "desc": "用于寻宠地图（Sprint 4）" }
-    }
+    "usingComponents": true
   },
   "mp-alipay": { "usingComponents": true },
   "mp-baidu": { "usingComponents": true },

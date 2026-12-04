@@ -1,0 +1,1029 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>幸运锦鲤 · UI 重构确认稿 v2</title>
+<style>
+  :root{
+    --brand:#E4572E; --brand-deep:#C23F1C; --brand-soft:#FDEFE9;
+    --teal:#24504D; --teal-soft:#E7EFEE;
+    --ok:#2E9E7E; --ok-soft:#E9F7F1;
+    --warn:#E8A33D; --warn-soft:#FDF4E5;
+    --danger:#D64545; --danger-soft:#FBEBEB;
+    --ink:#1E2226; --ink-2:#4B5563; --muted:#8A9099;
+    --line:#EDE8E2; --bg:#F8F6F3; --card:#fff;
+    --r-s:8px; --r-m:12px; --r-l:16px; --r-xl:22px; --r-pill:999px;
+    --sh-1:0 1px 2px rgba(30,34,38,.05),0 4px 12px rgba(30,34,38,.05);
+    --sh-2:0 8px 28px rgba(30,34,38,.12);
+    --font:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-font-smoothing:antialiased}
+  body{margin:0;font-family:var(--font);color:var(--ink);padding:40px 24px 80px;
+    background:radial-gradient(1200px 600px at 8% -10%,#FFF3EC 0%,transparent 60%),
+               radial-gradient(900px 500px at 100% 0%,#EAF4F2 0%,transparent 55%),#F4F2EF}
+  .wrap{max-width:1500px;margin:0 auto}
+  .doc-head{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-bottom:10px}
+  .doc-title{font-size:30px;font-weight:800;letter-spacing:-.6px;margin:0 0 8px}
+  .doc-title em{font-style:normal;color:var(--brand)}
+  .doc-sub{margin:0;color:var(--ink-2);font-size:14px;line-height:1.7;max-width:680px}
+  .stamp{display:flex;gap:8px;flex-wrap:wrap}
+  .stamp span{font-size:12px;padding:6px 12px;border-radius:var(--r-pill);background:#fff;border:1px solid var(--line);color:var(--ink-2)}
+  .decided{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 0}
+  .decided b{font-size:11px;font-weight:700;padding:5px 11px;border-radius:var(--r-pill);background:var(--teal-soft);color:var(--teal)}
+
+  .sec{margin-top:44px}
+  .sec-head{display:flex;align-items:baseline;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+  .sec-idx{font-size:12px;font-weight:700;color:#fff;background:var(--ink);width:22px;height:22px;border-radius:6px;display:grid;place-items:center}
+  .sec-title{font-size:18px;font-weight:700;margin:0}
+  .sec-desc{font-size:13px;color:var(--muted);margin:0}
+
+  .panel{background:#fff;border:1px solid var(--line);border-radius:var(--r-l);padding:20px;box-shadow:var(--sh-1)}
+  .panel h4{margin:0 0 14px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
+  .token-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:14px}
+  .sw{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+  .sw i{width:34px;height:34px;border-radius:10px;display:block;border:1px solid rgba(0,0,0,.04)}
+  .sw b{display:block;font-size:13px}
+  .sw small{color:var(--muted);font-size:11px;font-family:ui-monospace,Menlo,monospace}
+
+  .iconrow{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;text-align:center}
+  .iconrow .ic{border:1px solid var(--line);border-radius:var(--r-m);padding:12px 4px;background:#fff}
+  .iconrow .ic svg{width:24px;height:24px;display:block;margin:0 auto 6px;color:var(--muted)}
+  .iconrow .ic.on{background:var(--brand-soft);border-color:#F7D2C4}
+  .iconrow .ic.on svg{color:var(--brand)}
+  .iconrow .ic span{font-size:10px;color:var(--muted)}
+
+  .frames{display:flex;gap:28px;flex-wrap:wrap}
+  .frame{width:375px;flex:0 0 auto}
+  .frame-label{display:flex;align-items:center;gap:8px;margin:0 0 10px 4px}
+  .frame-label b{font-size:14px}
+  .frame-label span{font-size:11px;color:var(--muted);background:#fff;border:1px solid var(--line);padding:3px 8px;border-radius:var(--r-pill)}
+
+  .phone{width:375px;height:760px;background:var(--bg);border-radius:40px;border:1px solid #E2DCD5;
+    box-shadow:var(--sh-2),0 0 0 8px #fff;overflow:hidden;position:relative;display:flex;flex-direction:column}
+  .statusbar{height:34px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:11px;font-weight:600;flex:0 0 auto;z-index:5}
+  .statusbar .dots{display:flex;gap:3px}
+  .statusbar .dots i{width:4px;height:4px;border-radius:50%;background:var(--ink);opacity:.55;display:block}
+  .navbar{height:46px;display:flex;align-items:center;justify-content:center;position:relative;flex:0 0 auto;font-size:16px;font-weight:700}
+  .navbar .back{position:absolute;left:16px;font-size:18px;opacity:.8}
+  .navbar .act{position:absolute;right:16px;font-size:12px;color:var(--brand);font-weight:600}
+  .screen{flex:1;overflow:hidden;position:relative}
+  .scroll{padding:0 16px 96px;height:100%;overflow:hidden}
+
+  .tabbar{position:absolute;left:0;right:0;bottom:0;height:58px;background:rgba(255,255,255,.96);
+    backdrop-filter:blur(10px);border-top:1px solid var(--line);display:flex;align-items:center;
+    justify-content:space-around;padding-bottom:6px;z-index:9}
+  .tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:#A6ACB4;position:relative}
+  .tab.on{color:var(--brand)}
+  .tab svg{width:21px;height:21px;display:block}
+  .tab .badge{position:absolute;transform:translate(13px,-4px);background:var(--danger);color:#fff;
+    font-size:9px;line-height:14px;min-width:14px;height:14px;border-radius:7px;text-align:center;padding:0 3px}
+
+  .row{display:flex;align-items:center}
+  .between{justify-content:space-between}
+  .gap6{gap:6px}.gap8{gap:8px}.gap10{gap:10px}.gap12{gap:12px}
+  .mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}.mt20{margin-top:20px}
+  .h1{font-size:22px;font-weight:800;letter-spacing:-.4px;margin:0}
+  .h2{font-size:15px;font-weight:700;margin:0}
+  .body{font-size:13px;line-height:1.65;color:var(--ink-2);margin:0}
+  .meta{font-size:11px;color:var(--muted)}
+  .caption{font-size:11px;color:var(--muted)}
+  .see{font-size:12px;color:var(--brand);font-weight:600}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:44px;padding:0 20px;
+    border-radius:var(--r-pill);border:0;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;
+    background:var(--brand);color:#fff;box-shadow:0 6px 16px rgba(228,87,46,.28)}
+  .btn.block{width:100%}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:none}
+  .btn.soft{background:var(--brand-soft);color:var(--brand-deep);box-shadow:none}
+  .btn.sm{height:32px;padding:0 14px;font-size:12px}
+  .btn:disabled{background:#E9E5E0;color:#A9A29B;box-shadow:none}
+
+  .tag{font-size:10px;padding:3px 8px;border-radius:var(--r-pill);background:var(--bg);color:var(--ink-2);
+    border:1px solid var(--line);white-space:nowrap}
+  .tag.brand{background:var(--brand-soft);color:var(--brand-deep);border-color:#F7D2C4}
+  .tag.ok{background:var(--ok-soft);color:#1F7C61;border-color:#CDEADF}
+  .tag.warn{background:var(--warn-soft);color:#A56E17;border-color:#F4E2C2}
+  .tag.bad{background:var(--danger-soft);color:#A93232;border-color:#F1CCCC}
+
+  .card{background:var(--card);border-radius:var(--r-l);border:1px solid var(--line);box-shadow:var(--sh-1)}
+  .searchbar{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-radius:var(--r-pill);
+    background:#fff;border:1px solid var(--line);color:var(--muted);font-size:13px}
+  .searchbar svg{width:15px;height:15px;flex:0 0 auto;opacity:.55}
+  .field{background:#fff;border:1px solid var(--line);border-radius:var(--r-m);padding:12px 14px;font-size:13px;color:var(--muted)}
+  .field.focus{border-color:var(--brand);box-shadow:0 0 0 3px rgba(228,87,46,.12);color:var(--ink)}
+  .field.err{border-color:var(--danger);box-shadow:0 0 0 3px rgba(214,69,69,.1)}
+  .label{font-size:12px;font-weight:600;color:var(--ink-2);margin-bottom:6px;display:block}
+  .label em{font-style:normal;color:var(--danger);margin-left:2px}
+
+  .phimg{width:100%;height:100%;object-fit:cover;display:block;background:linear-gradient(140deg,#F6E9E2,#EAD8CE)}
+  .cover{position:relative;overflow:hidden;background:#EFE7E1}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .pet-card{background:#fff;border-radius:var(--r-l);border:1px solid var(--line);box-shadow:var(--sh-1);overflow:hidden}
+  .pet-card .cover{aspect-ratio:1/1}
+  .pet-card .pbody{padding:10px 11px 12px}
+  .pet-card .ptitle{font-size:13.5px;font-weight:700;margin:0 0 4px}
+  .pet-card .pmeta{font-size:10.5px;color:var(--muted)}
+  .pet-card .ptags{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap}
+
+  .lrow{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)}
+  .lrow:last-child{border-bottom:0}
+  .avatar{width:44px;height:44px;border-radius:14px;background:var(--brand-soft);display:grid;place-items:center;font-size:17px;flex:0 0 auto}
+  .chev{color:#C6CBD1;font-size:16px}
+
+  .sechead{display:flex;align-items:center;justify-content:space-between;margin:22px 0 10px}
+  .sechead .h2{display:flex;align-items:center;gap:7px}
+  .sechead .h2::before{content:"";width:3px;height:13px;border-radius:2px;background:var(--brand)}
+
+  .hero{border-radius:var(--r-xl);padding:18px;color:#fff;position:relative;overflow:hidden;
+    background:linear-gradient(135deg,#E4572E 0%,#D9502B 45%,#24504D 130%);box-shadow:0 14px 30px rgba(200,74,40,.28)}
+  .hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.20;mix-blend-mode:luminosity}
+  .hero .hinner{position:relative;z-index:2}
+  .hero .htitle{font-size:19px;font-weight:800;letter-spacing:-.3px;margin:0 0 4px}
+  .hero .hsub{font-size:11.5px;opacity:.88;margin:0 0 14px}
+  .hero .searchbar{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.3);color:rgba(255,255,255,.9)}
+  .hero .searchbar svg *{stroke:#fff}
+
+  .seg{display:flex;background:#F0ECE7;border-radius:var(--r-pill);padding:3px;gap:2px}
+  .seg span{flex:1;text-align:center;font-size:12px;padding:7px 0;border-radius:var(--r-pill);color:var(--ink-2)}
+  .seg span.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+
+  .quick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+  .q{background:#fff;border:1px solid var(--line);border-radius:var(--r-m);padding:12px 6px;text-align:center;box-shadow:var(--sh-1)}
+  .q .qi{width:34px;height:34px;border-radius:11px;margin:0 auto 7px;display:grid;place-items:center;font-size:16px;background:var(--brand-soft)}
+  .q .qt{font-size:11px;font-weight:600}
+
+  .fab{position:absolute;right:18px;bottom:76px;width:52px;height:52px;border-radius:50%;background:var(--brand);
+    color:#fff;display:grid;place-items:center;font-size:24px;box-shadow:0 10px 22px rgba(228,87,46,.4);z-index:8}
+  .fab.teal{background:var(--teal);box-shadow:0 10px 22px rgba(36,80,77,.35);width:44px;height:44px;
+    font-size:19px;bottom:140px}
+
+  .tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);overflow:hidden}
+  .tabs .t{font-size:13px;color:var(--ink-2);padding:9px 0 10px;position:relative;white-space:nowrap}
+  .tabs .t.on{color:var(--ink);font-weight:700}
+  .tabs .t.on::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2.5px;border-radius:2px;background:var(--brand)}
+  .chipsrow{display:flex;gap:7px;overflow:hidden;padding:10px 0 2px}
+  .chip{font-size:12px;padding:5px 11px;border-radius:var(--r-pill);background:#fff;border:1px solid var(--line);color:var(--ink-2);white-space:nowrap}
+  .chip.on{background:var(--brand-soft);border-color:#F6C9B8;color:var(--brand-deep);font-weight:600}
+
+  .msg{max-width:82%;padding:10px 13px;border-radius:14px;font-size:12.5px;line-height:1.65;margin-bottom:10px}
+  .msg.ai{background:#fff;border:1px solid var(--line);border-top-left-radius:5px;box-shadow:var(--sh-1)}
+  .msg.me{margin-left:auto;background:var(--brand);color:#fff;border-top-right-radius:5px}
+  .msg .mh{font-size:12px;font-weight:800;color:var(--teal);margin:2px 0 5px;display:flex;align-items:center;gap:5px}
+  .msg .mh::before{content:"";width:3px;height:11px;border-radius:2px;background:var(--brand)}
+  .msg .mh2{font-size:11.5px;font-weight:700;margin:8px 0 3px}
+  .msg ul{margin:0;padding-left:15px}
+  .msg li{font-size:12px;color:var(--ink-2);line-height:1.7}
+  .composer{position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);
+    padding:10px 14px 14px;display:flex;gap:8px;align-items:center}
+  .composer .inp{flex:1;height:38px;border-radius:var(--r-pill);background:var(--bg);border:1px solid var(--line);
+    display:flex;align-items:center;padding:0 14px;font-size:12.5px;color:var(--muted)}
+
+  .scrim{position:absolute;inset:0;background:rgba(20,22,25,.34);display:grid;place-items:center;z-index:20}
+  .modal{width:280px;background:#fff;border-radius:var(--r-xl);padding:24px 20px 16px;text-align:center;box-shadow:var(--sh-2)}
+  .modal .mi{width:52px;height:52px;border-radius:50%;margin:0 auto 12px;display:grid;place-items:center;font-size:24px}
+  .modal .mt{font-size:16px;font-weight:800;margin:0 0 6px}
+  .modal .md{font-size:12px;color:var(--ink-2);line-height:1.65;margin:0 0 4px}
+  .modal .ms{font-size:11px;color:var(--muted);line-height:1.6;margin:0 0 16px}
+
+  .live{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;color:var(--ok);background:var(--ok-soft);
+    border:1px solid #CDEADF;padding:3px 8px;border-radius:var(--r-pill);font-weight:600}
+  .live i{width:5px;height:5px;border-radius:50%;background:var(--ok);display:block;
+    box-shadow:0 0 0 0 rgba(46,158,126,.6);animation:pulse 1.8s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(46,158,126,.5)}70%{box-shadow:0 0 0 7px rgba(46,158,126,0)}100%{box-shadow:0 0 0 0 rgba(46,158,126,0)}}
+
+  /* ============ Desktop ============ */
+  .desk{width:100%;max-width:1180px;background:#fff;border:1px solid var(--line);border-radius:18px;
+    box-shadow:var(--sh-2);overflow:hidden}
+  .desk-bar{height:46px;background:#FBF9F6;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 16px}
+  .desk-bar .dot{width:9px;height:9px;border-radius:50%;background:#E3DDD6}
+  .desk-bar .url{margin-left:12px;flex:1;height:26px;border-radius:8px;background:#fff;border:1px solid var(--line);
+    display:flex;align-items:center;padding:0 10px;font-size:11px;color:var(--muted)}
+  .dnav{height:64px;display:flex;align-items:center;gap:28px;padding:0 32px;border-bottom:1px solid var(--line)}
+  .dnav .logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:16px}
+  .dnav .logo i{width:28px;height:28px;border-radius:9px;background:var(--brand);display:grid;place-items:center;color:#fff;font-size:14px;font-style:normal}
+  .dnav a{font-size:13px;color:var(--ink-2);text-decoration:none}
+  .dnav a.on{color:var(--brand);font-weight:700}
+  .dbody{padding:28px 32px 34px;background:var(--bg)}
+
+  .dhead{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+  .dhead h3{margin:0;font-size:24px;font-weight:800;letter-spacing:-.4px}
+  .dhead p{margin:6px 0 0;font-size:12.5px;color:var(--muted)}
+  .dgrid{display:grid;grid-template-columns:2fr 1fr;gap:16px}
+  .dgrid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .dgcard{background:#fff;border:1px solid var(--line);border-radius:var(--r-l);box-shadow:var(--sh-1);overflow:hidden}
+  .dgcard .mm{display:flex;gap:12px;padding:14px}
+  .dgcard .mm .cover{width:88px;height:88px;border-radius:12px;flex:0 0 88px}
+
+  /* admin */
+  .admin{display:flex;min-height:560px}
+  .aside{width:200px;flex:0 0 200px;background:var(--teal);color:#fff;padding:20px 14px}
+  .aside .brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:14px;margin-bottom:22px}
+  .aside .brand i{width:26px;height:26px;border-radius:8px;background:var(--brand);display:grid;place-items:center;font-size:13px;font-style:normal}
+  .aside .mi{font-size:12.5px;padding:9px 11px;border-radius:9px;opacity:.72;margin-bottom:3px}
+  .aside .mi.on{background:rgba(255,255,255,.14);opacity:1;font-weight:700}
+  .amain{flex:1;background:var(--bg);padding:24px 26px}
+  .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+  .kpi div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px;box-shadow:var(--sh-1)}
+  .kpi b{display:block;font-size:22px;font-weight:800}
+  .kpi span{font-size:11px;color:var(--muted)}
+  table.tbl{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;
+    border:1px solid var(--line);font-size:12px}
+  table.tbl th{background:#FBF9F6;text-align:left;font-size:11px;color:var(--muted);font-weight:700;padding:10px 12px;border-bottom:1px solid var(--line)}
+  table.tbl td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle}
+  table.tbl tr:last-child td{border-bottom:0}
+  table.tbl .ttl{font-weight:600;color:var(--ink)}
+
+  /* notes */
+  .notes-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+  .note-card{background:#fff;border:1px solid var(--line);border-radius:var(--r-l);padding:20px;box-shadow:var(--sh-1)}
+  .note-card h4{margin:0 0 10px;font-size:14px;display:flex;align-items:center;gap:8px}
+  .note-card h4::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--brand)}
+  .note-card ul{margin:0;padding-left:16px}
+  .note-card li{font-size:12.5px;line-height:1.85;color:var(--ink-2)}
+  .note-card code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;background:var(--bg);padding:1px 5px;border-radius:4px;color:var(--brand-deep)}
+  .legal p{font-size:12.5px;line-height:1.85;color:var(--ink-2);margin:0 0 10px}
+  .legal p b{color:var(--ink)}
+  footer{margin-top:56px;text-align:center;font-size:11.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="doc-head">
+    <div>
+      <h1 class="doc-title">幸运锦鲤 · <em>UI 重构确认稿 v2</em></h1>
+      <p class="doc-sub">
+        依据你的 13 项决策输出：锦鲤朱橙 + 墨青配色、真实宠物图、线性 SVG 图标、小程序为主 + ≥1024px 桌面布局、
+        最新/热门排序、WebSocket 实时消息、独立运营后台、移除地图寻宠、不含深色模式、合规文案自拟。
+      </p>
+      <div class="decided">
+        <b>主色 #E4572E</b><b>辅色 #24504D</b><b>小程序优先</b><b>桌面 ≥1024</b>
+        <b>无深色模式</b><b>寻宠下线</b><b>管理员独立后台</b>
+      </div>
+    </div>
+    <div class="stamp">
+      <span>375 × 760 移动端</span><span>1180 桌面端</span><span>v2 / 待确认</span>
+    </div>
+  </header>
+
+  <!-- ============ 01 视觉与图标 ============ -->
+  <section class="sec">
+    <div class="sec-head">
+      <span class="sec-idx">01</span><h2 class="sec-title">视觉语言（已确认）</h2>
+      <p class="sec-desc">所有页面统一取用，禁止硬编码</p>
+    </div>
+    <div class="token-grid">
+
+      <div class="panel">
+        <h4>Color Token</h4>
+        <div class="sw"><i style="background:#E4572E"></i><div><b>锦鲤朱橙 · Primary</b><small>#E4572E</small></div></div>
+        <div class="sw"><i style="background:#24504D"></i><div><b>墨青 · Secondary</b><small>#24504D</small></div></div>
+        <div class="sw"><i style="background:#2E9E7E"></i><div><b>青绿 · Success</b><small>#2E9E7E</small></div></div>
+        <div class="sw"><i style="background:#E8A33D"></i><div><b>琥珀 · Warning</b><small>#E8A33D</small></div></div>
+        <div class="sw"><i style="background:#D64545"></i><div><b>警示红 · Danger</b><small>#D64545</small></div></div>
+        <div class="sw"><i style="background:#F8F6F3;border:1px solid #EDE8E2"></i><div><b>米白 · 页面底</b><small>#F8F6F3</small></div></div>
+      </div>
+
+      <div class="panel">
+        <h4>TabBar 图标（线性 1.8px · 24×24）</h4>
+        <div class="iconrow">
+          <div class="ic on">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.6 12 3.8l8.5 6.8V20a.9.9 0 0 1-.9.9H4.4a.9.9 0 0 1-.9-.9z"/><path d="M9.5 20.9v-6.2h5v6.2"/></svg>
+            <span>首页</span>
+          </div>
+          <div class="ic">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="6.2" cy="9.4" rx="2.1" ry="2.6"/><ellipse cx="17.8" cy="9.4" rx="2.1" ry="2.6"/><ellipse cx="12" cy="6.4" rx="2.2" ry="2.7"/><path d="M12 11.6c3.1 0 5.6 2.1 5.6 4.6 0 2-1.7 3.2-3.6 3.2-1.2 0-1.6-.4-2-.4s-.8.4-2 .4c-1.9 0-3.6-1.2-3.6-3.2 0-2.5 2.5-4.6 5.6-4.6z"/></svg>
+            <span>领养</span>
+          </div>
+          <div class="ic">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.2A1.2 1.2 0 0 1 5.2 4H11v16H5.2A1.2 1.2 0 0 1 4 18.8z"/><path d="M13 4h5.8A1.2 1.2 0 0 1 20 5.2v13.6a1.2 1.2 0 0 1-1.2 1.2H13z"/><path d="M6.8 8h1.6M6.8 11.4h1.6M15.8 8h1.6"/></svg>
+            <span>科普</span>
+          </div>
+          <div class="ic">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15.6V9.9A6 6 0 0 0 6 9.9v5.7L4.3 18.3h15.4z"/><path d="M9.6 18.3a2.4 2.4 0 0 0 4.8 0"/></svg>
+            <span>消息</span>
+          </div>
+          <div class="ic">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.4" r="3.6"/><path d="M4.6 20.2c.4-3.6 3.4-5.6 7.4-5.6s7 2 7.4 5.6"/></svg>
+            <span>我的</span>
+          </div>
+        </div>
+        <p class="caption" style="margin:12px 0 0;line-height:1.7">
+          默认态 <code style="font-size:11px">#8A9099</code>，选中态 <code style="font-size:11px">#E4572E</code>；
+          小程序使用同名 <code style="font-size:11px">iconPath / selectedIconPath</code> PNG（81×81 @3x 导出）。
+        </p>
+      </div>
+
+      <div class="panel">
+        <h4>Image 规范</h4>
+        <div class="row gap10">
+          <div class="cover" style="width:88px;height:88px;border-radius:12px;overflow:hidden">
+            <img class="phimg" alt="宠物照片示例" src="assets/cat-bsh.jpg" />
+          </div>
+          <div style="flex:1;font-size:12px;line-height:1.75;color:var(--ink-2)">
+            列表 1:1（≥640px 源图）<br/>
+            详情 4:3 主图 + 轮播<br/>
+            科普封面 4:3<br/>
+            <span class="caption">统一 webp/jpg，懒加载，失败回退占位</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h4>Type / Radius / Shadow</h4>
+        <div style="font-size:22px;font-weight:800;letter-spacing:-.4px">22 / 800 页面主标题</div>
+        <div style="font-size:16px;font-weight:700;margin-top:8px">16 / 700 区块标题</div>
+        <div style="font-size:14px;font-weight:600;margin-top:6px">14 / 600 卡片标题</div>
+        <div style="font-size:13px;color:var(--ink-2);margin-top:4px">13 / 400 正文</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:3px">11 / 400 辅助信息</div>
+        <div class="chipsrow" style="padding-top:14px">
+          <span class="chip" style="border-radius:8px">8</span>
+          <span class="chip" style="border-radius:12px">12</span>
+          <span class="chip" style="border-radius:16px">16</span>
+          <span class="chip" style="border-radius:22px">22</span>
+          <span class="chip" style="border-radius:999px">pill</span>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ 02 移动端 ============ -->
+  <section class="sec">
+    <div class="sec-head">
+      <span class="sec-idx">02</span><h2 class="sec-title">移动端关键页面</h2>
+      <p class="sec-desc">小程序主战场 · 375 基准 · 已应用真实宠物图</p>
+    </div>
+    <div class="frames">
+
+      <!-- 首页 -->
+      <div class="frame">
+        <div class="frame-label"><b>首页</b><span>最新 / 热门</span></div>
+        <div class="phone">
+          <div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="screen">
+            <div class="scroll">
+              <div class="hero" style="margin-top:4px">
+                <img alt="" src="assets/hero-pets.jpg" />
+                <div class="hinner">
+                  <p class="htitle">给流浪的它，一个家</p>
+                  <p class="hsub">0 元领养 · 全程审核 · 拒绝买卖</p>
+                  <div class="searchbar">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                    搜索品种 / 城市 / 科普
+                  </div>
+                </div>
+              </div>
+
+              <div class="quick">
+                <div class="q"><div class="qi">🐾</div><div class="qt">领养</div></div>
+                <div class="q"><div class="qi">📖</div><div class="qt">科普</div></div>
+                <div class="q"><div class="qi" style="background:var(--teal-soft)">🤖</div><div class="qt">AI 问答</div></div>
+              </div>
+
+              <div class="sechead"><div class="h2">为你推荐</div></div>
+              <div class="seg"><span class="on">最新</span><span>热门</span></div>
+
+              <div class="grid2 mt12">
+                <div class="pet-card">
+                  <div class="cover"><img class="phimg" alt="英短蓝白" src="assets/cat-bsh.jpg" /></div>
+                  <div class="pbody">
+                    <div class="ptitle">英短蓝白</div>
+                    <div class="pmeta">2 岁 · 母 · 深圳南山</div>
+                    <div class="ptags"><span class="tag ok">已疫苗</span><span class="tag ok">已绝育</span></div>
+                  </div>
+                </div>
+                <div class="pet-card">
+                  <div class="cover"><img class="phimg" alt="柯基" src="assets/dog-corgi.jpg" /></div>
+                  <div class="pbody">
+                    <div class="ptitle">柯基 · 豆豆</div>
+                    <div class="pmeta">5 月 · 公 · 东莞</div>
+                    <div class="ptags"><span class="tag ok">已疫苗</span></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="sechead"><div class="h2">养宠科普</div><span class="see">全部 ›</span></div>
+              <div class="pet-card">
+                <div class="row">
+                  <div class="cover" style="width:96px;height:96px;flex:0 0 96px"><img class="phimg" alt="" src="assets/science-feeding_1.jpg" /></div>
+                  <div style="padding:10px 12px;flex:1">
+                    <div style="font-size:13px;font-weight:700;line-height:1.45">幼猫换粮的完整经验：7 天过渡表</div>
+                    <div class="ptags"><span class="tag brand">喂养</span><span class="tag">猫</span></div>
+                    <div class="pmeta mt8">爱心救助站 · 128 浏览</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="tabbar">
+              <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.6 12 3.8l8.5 6.8V20a.9.9 0 0 1-.9.9H4.4a.9.9 0 0 1-.9-.9z"/><path d="M9.5 20.9v-6.2h5v6.2"/></svg>首页</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="6.2" cy="9.4" rx="2.1" ry="2.6"/><ellipse cx="17.8" cy="9.4" rx="2.1" ry="2.6"/><ellipse cx="12" cy="6.4" rx="2.2" ry="2.7"/><path d="M12 11.6c3.1 0 5.6 2.1 5.6 4.6 0 2-1.7 3.2-3.6 3.2-1.2 0-1.6-.4-2-.4s-.8.4-2 .4c-1.9 0-3.6-1.2-3.6-3.2 0-2.5 2.5-4.6 5.6-4.6z"/></svg>领养</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.2A1.2 1.2 0 0 1 5.2 4H11v16H5.2A1.2 1.2 0 0 1 4 18.8z"/><path d="M13 4h5.8A1.2 1.2 0 0 1 20 5.2v13.6a1.2 1.2 0 0 1-1.2 1.2H13z"/><path d="M6.8 8h1.6M6.8 11.4h1.6M15.8 8h1.6"/></svg>科普</div>
+              <div class="tab"><span class="badge">2</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15.6V9.9A6 6 0 0 0 6 9.9v5.7L4.3 18.3h15.4z"/><path d="M9.6 18.3a2.4 2.4 0 0 0 4.8 0"/></svg>消息</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.4" r="3.6"/><path d="M4.6 20.2c.4-3.6 3.4-5.6 7.4-5.6s7 2 7.4 5.6"/></svg>我的</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 领养列表 -->
+      <div class="frame">
+        <div class="frame-label"><b>领养列表</b><span>筛选 + 真实图</span></div>
+        <div class="phone">
+          <div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="screen">
+            <div class="navbar">领养</div>
+            <div class="scroll" style="padding-bottom:128px">
+              <div class="searchbar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#8A9099" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>搜索品种 / 城市
+              </div>
+              <div class="chipsrow">
+                <span class="chip on">全部</span><span class="chip">猫</span><span class="chip">狗</span>
+                <span class="chip">幼年</span><span class="chip">已绝育</span><span class="chip">疫苗齐全</span>
+              </div>
+              <div class="row between" style="margin:2px 2px 10px">
+                <span class="meta">共 24 只等待领养</span><span class="meta">最新发布 ⌄</span>
+              </div>
+              <div class="grid2">
+                <div class="pet-card">
+                  <div class="cover"><img class="phimg" alt="" src="assets/cat-bsh.jpg" /></div>
+                  <div class="pbody"><div class="ptitle">英短蓝白</div><div class="pmeta">2 岁 · 母 · 深圳南山</div><div class="ptags"><span class="tag ok">已疫苗</span><span class="tag ok">已绝育</span></div></div>
+                </div>
+                <div class="pet-card">
+                  <div class="cover"><img class="phimg" alt="" src="assets/dog-golden.jpg" /></div>
+                  <div class="pbody"><div class="ptitle">金毛 · 奶昔</div><div class="pmeta">3 月 · 公 · 广州天河</div><div class="ptags"><span class="tag ok">已疫苗</span></div></div>
+                </div>
+                <div class="pet-card">
+                  <div class="cover"><img class="phimg" alt="" src="assets/cat-tabby.jpg" /></div>
+                  <div class="pbody"><div class="ptitle">橘猫 · 大福</div><div class="pmeta">3 岁 · 公 · 深圳福田</div><div class="ptags"><span class="tag ok">已绝育</span></div></div>
+                </div>
+                <div class="pet-card">
+                  <div class="cover"><img class="phimg" alt="" src="assets/dog-pomeranian.jpg" /></div>
+                  <div class="pbody"><div class="ptitle">博美 · 团子</div><div class="pmeta">2 岁 · 母 · 东莞</div><div class="ptags"><span class="tag ok">已疫苗</span></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="fab">+</div>
+            <div class="tabbar">
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.6 12 3.8l8.5 6.8V20a.9.9 0 0 1-.9.9H4.4a.9.9 0 0 1-.9-.9z"/><path d="M9.5 20.9v-6.2h5v6.2"/></svg>首页</div>
+              <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="6.2" cy="9.4" rx="2.1" ry="2.6"/><ellipse cx="17.8" cy="9.4" rx="2.1" ry="2.6"/><ellipse cx="12" cy="6.4" rx="2.2" ry="2.7"/><path d="M12 11.6c3.1 0 5.6 2.1 5.6 4.6 0 2-1.7 3.2-3.6 3.2-1.2 0-1.6-.4-2-.4s-.8.4-2 .4c-1.9 0-3.6-1.2-3.6-3.2 0-2.5 2.5-4.6 5.6-4.6z"/></svg>领养</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.2A1.2 1.2 0 0 1 5.2 4H11v16H5.2A1.2 1.2 0 0 1 4 18.8z"/><path d="M13 4h5.8A1.2 1.2 0 0 1 20 5.2v13.6a1.2 1.2 0 0 1-1.2 1.2H13z"/><path d="M6.8 8h1.6M6.8 11.4h1.6M15.8 8h1.6"/></svg>科普</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15.6V9.9A6 6 0 0 0 6 9.9v5.7L4.3 18.3h15.4z"/><path d="M9.6 18.3a2.4 2.4 0 0 0 4.8 0"/></svg>消息</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.4" r="3.6"/><path d="M4.6 20.2c.4-3.6 3.4-5.6 7.4-5.6s7 2 7.4 5.6"/></svg>我的</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 领养详情 -->
+      <div class="frame">
+        <div class="frame-label"><b>领养详情</b><span>标题栏 + 4:3 主图</span></div>
+        <div class="phone">
+          <div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="screen">
+            <div class="scroll" style="padding:0 0 96px">
+              <div class="cover" style="height:250px;border-radius:0 0 22px 22px">
+                <img class="phimg" alt="" src="assets/cat-bsh.jpg" />
+                <div style="position:absolute;top:10px;left:14px;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;font-size:15px;z-index:2">‹</div>
+                <div style="position:absolute;top:10px;right:14px;display:flex;gap:8px;z-index:2">
+                  <div style="width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;font-size:13px">♡</div>
+                  <div style="width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;font-size:13px">⋯</div>
+                </div>
+                <div style="position:absolute;bottom:14px;left:16px;display:flex;gap:5px;z-index:2">
+                  <i style="width:14px;height:3px;border-radius:2px;background:#fff"></i>
+                  <i style="width:5px;height:3px;border-radius:2px;background:rgba(255,255,255,.55)"></i>
+                  <i style="width:5px;height:3px;border-radius:2px;background:rgba(255,255,255,.55)"></i>
+                </div>
+              </div>
+
+              <div style="padding:16px 16px 0">
+                <div class="row between">
+                  <div>
+                    <h2 class="h1" style="font-size:20px">英短蓝白</h2>
+                    <div class="meta mt8">2 岁 · 母 · 已绝育 · 深圳南山</div>
+                  </div>
+                  <span class="tag ok" style="font-size:11px;padding:5px 10px">待领养</span>
+                </div>
+
+                <div class="card mt16" style="padding:4px 14px">
+                  <div class="lrow"><span class="caption" style="width:64px">品种</span><b style="font-size:12.5px;flex:1">英国短毛猫</b></div>
+                  <div class="lrow"><span class="caption" style="width:64px">健康状况</span><span style="flex:1"><span class="tag ok">已疫苗 · 已驱虫</span></span></div>
+                  <div class="lrow"><span class="caption" style="width:64px">性格</span><span style="font-size:12.5px;flex:1;font-weight:500">温顺亲人，喜欢晒太阳</span></div>
+                  <div class="lrow" style="border:0"><span class="caption" style="width:64px">送养原因</span><span style="font-size:12.5px;flex:1;font-weight:500">工作调动，希望找到负责的家庭</span></div>
+                </div>
+
+                <div class="card mt16" style="padding:14px;display:flex;align-items:center;gap:12px">
+                  <div class="avatar">🐱</div>
+                  <div style="flex:1">
+                    <div style="font-size:13px;font-weight:700">爱心救助站</div>
+                    <div class="caption mt8" style="margin-top:3px">已实名认证 · 累计送养 12 只</div>
+                  </div>
+                  <span class="btn ghost sm">联系</span>
+                </div>
+              </div>
+            </div>
+            <div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px 16px;display:flex;gap:10px;align-items:center">
+              <div style="width:44px;height:44px;border-radius:14px;border:1px solid var(--line);display:grid;place-items:center;font-size:17px">♡</div>
+              <button class="btn block" style="flex:1">我要领养</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 科普列表 -->
+      <div class="frame">
+        <div class="frame-label"><b>科普列表</b><span>分类 + 标签体系</span></div>
+        <div class="phone">
+          <div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="screen">
+            <div class="navbar">养宠科普</div>
+            <div class="scroll" style="padding-bottom:140px">
+              <div class="searchbar">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#8A9099" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>搜索科普标题 / 内容 / 标签
+              </div>
+              <div class="tabs mt12">
+                <span class="t on">全部</span><span class="t">喂养</span><span class="t">健康医疗</span>
+                <span class="t">行为训练</span><span class="t">领养须知</span>
+              </div>
+              <div class="chipsrow">
+                <span class="chip on">全部</span><span class="chip">#猫</span><span class="chip">#狗</span>
+                <span class="chip">#幼宠</span><span class="chip">#疫苗</span>
+              </div>
+
+              <div class="card mt12" style="display:flex;overflow:hidden">
+                <div class="cover" style="width:96px;height:96px;flex:0 0 96px"><img class="phimg" alt="" src="assets/science-feeding_1.jpg" /></div>
+                <div style="padding:11px 12px;flex:1">
+                  <div style="font-size:13px;font-weight:700;line-height:1.45">幼猫换粮的完整经验：7 天过渡表</div>
+                  <div class="ptags"><span class="tag brand">喂养</span><span class="tag">猫</span></div>
+                  <div class="pmeta mt8">0 浏览 · 刚刚</div>
+                </div>
+              </div>
+
+              <div class="card mt12" style="display:flex;overflow:hidden">
+                <div class="cover" style="width:96px;height:96px;flex:0 0 96px"><img class="phimg" alt="" src="assets/science-vet_1.jpg" /></div>
+                <div style="padding:11px 12px;flex:1">
+                  <div style="font-size:13px;font-weight:700;line-height:1.45">狗狗疫苗时间表与接种后观察</div>
+                  <div class="ptags"><span class="tag ok">健康医疗</span><span class="tag">狗</span></div>
+                  <div class="pmeta mt8">96 浏览 · 2 天前</div>
+                </div>
+              </div>
+
+              <div class="card mt12" style="display:flex;overflow:hidden">
+                <div class="cover" style="width:96px;height:96px;flex:0 0 96px"><img class="phimg" alt="" src="assets/science-training_1.jpg" /></div>
+                <div style="padding:11px 12px;flex:1">
+                  <div style="font-size:13px;font-weight:700;line-height:1.45">狗狗定点排便训练：一周见效的方法</div>
+                  <div class="ptags"><span class="tag">行为训练</span><span class="tag">狗</span></div>
+                  <div class="pmeta mt8">52 浏览 · 3 天前</div>
+                </div>
+              </div>
+            </div>
+            <div class="fab teal">💬</div>
+            <div class="fab">+</div>
+            <div class="tabbar">
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.6 12 3.8l8.5 6.8V20a.9.9 0 0 1-.9.9H4.4a.9.9 0 0 1-.9-.9z"/><path d="M9.5 20.9v-6.2h5v6.2"/></svg>首页</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="6.2" cy="9.4" rx="2.1" ry="2.6"/><ellipse cx="17.8" cy="9.4" rx="2.1" ry="2.6"/><ellipse cx="12" cy="6.4" rx="2.2" ry="2.7"/><path d="M12 11.6c3.1 0 5.6 2.1 5.6 4.6 0 2-1.7 3.2-3.6 3.2-1.2 0-1.6-.4-2-.4s-.8.4-2 .4c-1.9 0-3.6-1.2-3.6-3.2 0-2.5 2.5-4.6 5.6-4.6z"/></svg>领养</div>
+              <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.2A1.2 1.2 0 0 1 5.2 4H11v16H5.2A1.2 1.2 0 0 1 4 18.8z"/><path d="M13 4h5.8A1.2 1.2 0 0 1 20 5.2v13.6a1.2 1.2 0 0 1-1.2 1.2H13z"/><path d="M6.8 8h1.6M6.8 11.4h1.6M15.8 8h1.6"/></svg>科普</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15.6V9.9A6 6 0 0 0 6 9.9v5.7L4.3 18.3h15.4z"/><path d="M9.6 18.3a2.4 2.4 0 0 0 4.8 0"/></svg>消息</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.4" r="3.6"/><path d="M4.6 20.2c.4-3.6 3.4-5.6 7.4-5.6s7 2 7.4 5.6"/></svg>我的</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 发布经验贴 -->
+      <div class="frame">
+        <div class="frame-label"><b>发布经验贴</b><span>表单 + 结果态</span></div>
+        <div class="phone">
+          <div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="screen">
+            <div class="navbar"><span class="back">‹</span>发布经验贴</div>
+            <div class="scroll">
+              <div style="background:var(--brand-soft);border-radius:var(--r-m);padding:12px 14px;display:flex;gap:10px">
+                <span style="font-size:16px">💡</span>
+                <div>
+                  <div style="font-size:12px;font-weight:700;color:var(--brand-deep)">发布后自动审核与归类</div>
+                  <div class="caption" style="margin-top:3px;line-height:1.6;color:#A5674B">AI 审核通过后按内容主题自动归入「喂养 / 健康医疗 / 行为训练 / 领养须知 / 其他」</div>
+                </div>
+              </div>
+
+              <div class="mt16">
+                <span class="label">封面图 <span style="color:var(--muted);font-weight:400">（选填）</span></span>
+                <div style="width:96px;height:96px;border:1.5px dashed #DCD5CD;border-radius:var(--r-m);display:grid;place-items:center;color:#B9B2AA;font-size:22px;background:#fff">＋</div>
+              </div>
+
+              <div class="mt16"><span class="label">标题<em>*</em></span><div class="field focus">幼猫换粮的完整经验：7 天过渡表</div></div>
+
+              <div class="mt16">
+                <span class="label">正文<em>*</em></span>
+                <div class="field" style="min-height:112px;line-height:1.7;color:var(--ink-2)">
+                  幼猫换粮要按 7 天逐步过渡：第 1–2 天 25% 新粮，第 3–4 天 50%…
+                </div>
+              </div>
+
+              <div class="mt16">
+                <span class="label">标题<em>*</em></span>
+                <div class="field err"></div>
+                <div class="caption" style="margin-top:5px;color:var(--danger)">标题不能为空或只有空格</div>
+              </div>
+            </div>
+            <div style="position:absolute;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px 16px">
+              <button class="btn block">提交并进入 AI 审核</button>
+            </div>
+            <div class="scrim">
+              <div class="modal">
+                <div class="mi" style="background:var(--ok-soft);color:var(--ok)">✓</div>
+                <p class="mt">发布成功</p>
+                <p class="md">AI 审核通过，已自动归类。</p>
+                <p class="ms">归类标签：「喂养」</p>
+                <button class="btn block">好的</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- AI 问答 -->
+      <div class="frame">
+        <div class="frame-label"><b>AI 科普问答</b><span>DeepSeek 接入</span></div>
+        <div class="phone">
+          <div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="screen">
+            <div class="navbar"><span class="back">‹</span>AI 科普问答<span class="act">清空</span></div>
+            <div class="scroll" style="padding-bottom:150px">
+              <div class="row gap8" style="margin:8px 0 14px">
+                <span class="tag brand">DeepSeek</span>
+                <span class="caption">今日剩余 18 / 20 次</span>
+                <span style="flex:1"></span>
+                <span class="tag warn">AI 生成 · 仅供参考</span>
+              </div>
+              <div class="msg ai">
+                <div class="mh">你好，我是锦鲤科普助手</div>
+                可以问我幼猫喂养、疫苗、绝育、驱虫、便秘等问题。涉及医疗我会提示就医信号。
+              </div>
+              <div class="msg me">猫便秘怎么办？</div>
+              <div class="msg ai">
+                <div class="mh">猫便秘的常见原因</div>
+                饮食过干、饮水不足、吞毛过多、运动量少。
+                <div class="mh2">居家处理（3 天内）</div>
+                <ul><li>换饮水机 / 增加湿粮</li><li>喂化毛膏或猫草</li><li>每日逗猫棒 15 分钟</li></ul>
+                <div class="mh2">何时立即就医</div>
+                <ul><li>超过 48 小时无排便</li><li>频繁蹲厕无产出并嚎叫</li></ul>
+              </div>
+              <div class="row gap8" style="justify-content:flex-end">
+                <span class="chip">👍 有帮助</span><span class="chip">👎 没解决</span>
+              </div>
+            </div>
+            <div class="composer">
+              <div class="inp">描述你的养宠问题…</div>
+              <button class="btn sm" style="height:38px;padding:0 16px">发送</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 我的 -->
+      <div class="frame">
+        <div class="frame-label"><b>我的</b><span>已移除管理入口</span></div>
+        <div class="phone">
+          <div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="screen">
+            <div class="scroll">
+              <div class="hero" style="margin-top:6px;padding:18px 16px">
+                <div class="hinner">
+                  <div class="row gap12">
+                    <div style="width:54px;height:54px;border-radius:18px;background:rgba(255,255,255,.22);display:grid;place-items:center;font-size:24px">🐱</div>
+                    <div style="flex:1">
+                      <div style="font-size:16px;font-weight:800">微信用户</div>
+                      <div style="font-size:11px;opacity:.86;margin-top:3px">已绑定手机号 · 已实名</div>
+                    </div>
+                    <span style="opacity:.8;font-size:18px">›</span>
+                  </div>
+                  <div style="display:flex;margin-top:16px;padding-top:14px;border-top:1px solid rgba(255,255,255,.2)">
+                    <div style="flex:1;text-align:center"><div style="font-size:17px;font-weight:800">3</div><div style="font-size:10.5px;opacity:.82">我的发布</div></div>
+                    <div style="flex:1;text-align:center"><div style="font-size:17px;font-weight:800">8</div><div style="font-size:10.5px;opacity:.82">我的收藏</div></div>
+                    <div style="flex:1;text-align:center"><div style="font-size:17px;font-weight:800">1</div><div style="font-size:10.5px;opacity:.82">领养申请</div></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="card mt16" style="padding:0 14px">
+                <div class="lrow"><div class="avatar">📝</div><div style="flex:1"><div style="font-size:13px;font-weight:600">我的发布</div><div class="caption" style="margin-top:2px">领养帖与经验贴</div></div><span class="chev">›</span></div>
+                <div class="lrow"><div class="avatar" style="background:var(--warn-soft)">⭐</div><div style="flex:1"><div style="font-size:13px;font-weight:600">我的收藏</div><div class="caption" style="margin-top:2px">收藏的科普与宠物</div></div><span class="chev">›</span></div>
+                <div class="lrow" style="border:0"><div class="avatar" style="background:var(--ok-soft)">👤</div><div style="flex:1"><div style="font-size:13px;font-weight:600">编辑资料</div><div class="caption" style="margin-top:2px">头像 / 昵称 / 年龄信息</div></div><span class="chev">›</span></div>
+              </div>
+
+              <div class="card mt12" style="padding:0 14px">
+                <div class="lrow"><div class="avatar" style="background:#EFF1F4">🔔</div><div style="flex:1"><div style="font-size:13px;font-weight:600">消息与隐私设置</div></div><span class="chev">›</span></div>
+                <div class="lrow" style="border:0"><div class="avatar" style="background:#EFF1F4">ℹ️</div><div style="flex:1"><div style="font-size:13px;font-weight:600">关于平台</div><div class="caption" style="margin-top:2px">版本 1.0.0 · 用户协议与隐私政策</div></div><span class="chev">›</span></div>
+              </div>
+
+              <button class="btn ghost block mt20" style="color:var(--danger)">退出登录</button>
+            </div>
+            <div class="tabbar">
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.6 12 3.8l8.5 6.8V20a.9.9 0 0 1-.9.9H4.4a.9.9 0 0 1-.9-.9z"/><path d="M9.5 20.9v-6.2h5v6.2"/></svg>首页</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="6.2" cy="9.4" rx="2.1" ry="2.6"/><ellipse cx="17.8" cy="9.4" rx="2.1" ry="2.6"/><ellipse cx="12" cy="6.4" rx="2.2" ry="2.7"/><path d="M12 11.6c3.1 0 5.6 2.1 5.6 4.6 0 2-1.7 3.2-3.6 3.2-1.2 0-1.6-.4-2-.4s-.8.4-2 .4c-1.9 0-3.6-1.2-3.6-3.2 0-2.5 2.5-4.6 5.6-4.6z"/></svg>领养</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.2A1.2 1.2 0 0 1 5.2 4H11v16H5.2A1.2 1.2 0 0 1 4 18.8z"/><path d="M13 4h5.8A1.2 1.2 0 0 1 20 5.2v13.6a1.2 1.2 0 0 1-1.2 1.2H13z"/><path d="M6.8 8h1.6M6.8 11.4h1.6M15.8 8h1.6"/></svg>科普</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15.6V9.9A6 6 0 0 0 6 9.9v5.7L4.3 18.3h15.4z"/><path d="M9.6 18.3a2.4 2.4 0 0 0 4.8 0"/></svg>消息</div>
+              <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.4" r="3.6"/><path d="M4.6 20.2c.4-3.6 3.4-5.6 7.4-5.6s7 2 7.4 5.6"/></svg>我的</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 消息 -->
+      <div class="frame">
+        <div class="frame-label"><b>消息通知</b><span>WebSocket 实时</span></div>
+        <div class="phone">
+          <div class="statusbar"><span>9:41</span><span class="dots"><i></i><i></i><i></i></span></div>
+          <div class="screen">
+            <div class="navbar">消息<span class="act">全部已读</span></div>
+            <div class="scroll">
+              <div class="row between" style="margin:6px 0 10px">
+                <div class="tabs" style="flex:1;border:0">
+                  <span class="t on">通知</span><span class="t">会话</span>
+                </div>
+                <span class="live"><i></i>实时在线</span>
+              </div>
+
+              <div class="card" style="padding:13px 14px;border-left:3px solid var(--brand)">
+                <div class="row between"><span class="tag brand">审核</span><span class="caption">刚刚</span></div>
+                <div style="font-size:12.5px;line-height:1.65;margin-top:8px;color:var(--ink-2)">
+                  你的经验贴《幼猫换粮的完整经验》已通过审核，并归类到「喂养」。
+                </div>
+              </div>
+
+              <div class="card mt10" style="padding:13px 14px">
+                <div class="row between"><span class="tag warn">申诉</span><span class="caption">2 小时前</span></div>
+                <div style="font-size:12.5px;line-height:1.65;margin-top:8px;color:var(--ink-2)">
+                  你的申诉已受理，运营将在 24 小时内反馈结果。
+                </div>
+                <div class="row gap8 mt12"><span class="chip">查看详情</span></div>
+              </div>
+
+              <div class="card mt10" style="padding:13px 14px">
+                <div class="row between"><span class="tag ok">领养</span><span class="caption">昨天</span></div>
+                <div style="font-size:12.5px;line-height:1.65;margin-top:8px;color:var(--ink-2)">
+                  有人申请领养「英短蓝白」，请及时回复。
+                </div>
+              </div>
+
+              <div class="caption" style="text-align:center;margin-top:16px">断线时顶部显示「连接中…」，恢复后自动拉取未读</div>
+            </div>
+            <div class="tabbar">
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 10.6 12 3.8l8.5 6.8V20a.9.9 0 0 1-.9.9H4.4a.9.9 0 0 1-.9-.9z"/><path d="M9.5 20.9v-6.2h5v6.2"/></svg>首页</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="6.2" cy="9.4" rx="2.1" ry="2.6"/><ellipse cx="17.8" cy="9.4" rx="2.1" ry="2.6"/><ellipse cx="12" cy="6.4" rx="2.2" ry="2.7"/><path d="M12 11.6c3.1 0 5.6 2.1 5.6 4.6 0 2-1.7 3.2-3.6 3.2-1.2 0-1.6-.4-2-.4s-.8.4-2 .4c-1.9 0-3.6-1.2-3.6-3.2 0-2.5 2.5-4.6 5.6-4.6z"/></svg>领养</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.2A1.2 1.2 0 0 1 5.2 4H11v16H5.2A1.2 1.2 0 0 1 4 18.8z"/><path d="M13 4h5.8A1.2 1.2 0 0 1 20 5.2v13.6a1.2 1.2 0 0 1-1.2 1.2H13z"/><path d="M6.8 8h1.6M6.8 11.4h1.6M15.8 8h1.6"/></svg>科普</div>
+              <div class="tab on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15.6V9.9A6 6 0 0 0 6 9.9v5.7L4.3 18.3h15.4z"/><path d="M9.6 18.3a2.4 2.4 0 0 0 4.8 0"/></svg>消息</div>
+              <div class="tab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8.4" r="3.6"/><path d="M4.6 20.2c.4-3.6 3.4-5.6 7.4-5.6s7 2 7.4 5.6"/></svg>我的</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============ 03 桌面端 ============ -->
+  <section class="sec">
+    <div class="sec-head">
+      <span class="sec-idx">03</span><h2 class="sec-title">桌面端布局（≥1024px）</h2>
+      <p class="sec-desc">宽屏不再拉伸手机版：顶部导航 + 内容三列</p>
+    </div>
+    <div class="desk">
+      <div class="desk-bar">
+        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        <div class="url">luckykoi.pet</div>
+      </div>
+      <div class="dnav">
+        <div class="logo"><i>鲤</i>幸运锦鲤</div>
+        <a class="on" href="#">首页</a><a href="#">领养</a><a href="#">科普</a><a href="#">AI 问答</a>
+        <span style="flex:1"></span>
+        <div class="searchbar" style="width:240px;height:36px">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#8A9099" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>搜索品种 / 城市 / 科普
+        </div>
+        <div class="avatar" style="width:36px;height:36px;border-radius:50%">🐱</div>
+      </div>
+      <div class="dbody">
+        <div class="dhead">
+          <div>
+            <h3>给流浪的它，一个家</h3>
+            <p>0 元领养 · 全程 AI 审核 · 拒绝买卖 · 已帮助 1,284 只宠物找到家庭</p>
+          </div>
+          <button class="btn sm" style="height:38px">发布待领养</button>
+        </div>
+
+        <div class="dgrid">
+          <div class="dgcard">
+            <div class="row between" style="padding:14px 14px 0">
+              <div class="h2">为你推荐</div>
+              <div class="seg" style="width:150px"><span class="on">最新</span><span>热门</span></div>
+            </div>
+            <div class="dgrid3" style="padding:14px">
+              <div class="pet-card">
+                <div class="cover"><img class="phimg" alt="" src="assets/cat-bsh.jpg" /></div>
+                <div class="pbody"><div class="ptitle">英短蓝白</div><div class="pmeta">2 岁 · 母 · 深圳南山</div></div>
+              </div>
+              <div class="pet-card">
+                <div class="cover"><img class="phimg" alt="" src="assets/dog-golden.jpg" /></div>
+                <div class="pbody"><div class="ptitle">金毛 · 奶昔</div><div class="pmeta">3 月 · 公 · 广州天河</div></div>
+              </div>
+              <div class="pet-card">
+                <div class="cover"><img class="phimg" alt="" src="assets/cat-tabby.jpg" /></div>
+                <div class="pbody"><div class="ptitle">橘猫 · 大福</div><div class="pmeta">3 岁 · 公 · 深圳福田</div></div>
+              </div>
+              <div class="pet-card">
+                <div class="cover"><img class="phimg" alt="" src="assets/dog-corgi.jpg" /></div>
+                <div class="pbody"><div class="ptitle">柯基 · 豆豆</div><div class="pmeta">5 月 · 公 · 东莞</div></div>
+              </div>
+              <div class="pet-card">
+                <div class="cover"><img class="phimg" alt="" src="assets/dog-pomeranian.jpg" /></div>
+                <div class="pbody"><div class="ptitle">博美 · 团子</div><div class="pmeta">2 岁 · 母 · 东莞</div></div>
+              </div>
+              <div class="pet-card">
+                <div class="cover"><img class="phimg" alt="" src="assets/cat-ragdoll.jpg" /></div>
+                <div class="pbody"><div class="ptitle">布偶 · 雪球</div><div class="pmeta">1 岁 · 母 · 深圳罗湖</div></div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:16px">
+            <div class="dgcard" style="padding:16px">
+              <div class="h2" style="margin-bottom:12px">科普速览</div>
+              <div class="row gap10" style="margin-bottom:12px">
+                <div class="cover" style="width:56px;height:56px;border-radius:10px;flex:0 0 56px"><img class="phimg" alt="" src="assets/science-feeding_1.jpg" /></div>
+                <div style="flex:1">
+                  <div style="font-size:12.5px;font-weight:700;line-height:1.45">幼猫换粮的完整经验：7 天过渡表</div>
+                  <div class="caption" style="margin-top:4px">喂养 · 128 浏览</div>
+                </div>
+              </div>
+              <div class="row gap10">
+                <div class="cover" style="width:56px;height:56px;border-radius:10px;flex:0 0 56px"><img class="phimg" alt="" src="assets/science-vet_1.jpg" /></div>
+                <div style="flex:1">
+                  <div style="font-size:12.5px;font-weight:700;line-height:1.45">狗狗疫苗时间表与接种后观察</div>
+                  <div class="caption" style="margin-top:4px">健康医疗 · 96 浏览</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="dgcard" style="padding:16px;background:linear-gradient(135deg,#E4572E,#24504D);color:#fff;border:0">
+              <div style="font-size:14px;font-weight:800">AI 科普助手</div>
+              <div style="font-size:11.5px;opacity:.85;margin:6px 0 12px;line-height:1.6">问一句，得到分层次的专业建议</div>
+              <button class="btn sm" style="background:#fff;color:var(--brand-deep);box-shadow:none">开始提问</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 04 运营后台 ============ -->
+  <section class="sec">
+    <div class="sec-head">
+      <span class="sec-idx">04</span><h2 class="sec-title">运营复核台（独立后台）</h2>
+      <p class="sec-desc">独立域名 admin.luckykoi.pet · 与用户端完全隔离 · 仅管理员登录</p>
+    </div>
+    <div class="desk">
+      <div class="desk-bar">
+        <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        <div class="url">admin.luckykoi.pet / review</div>
+      </div>
+      <div class="admin">
+        <aside class="aside">
+          <div class="brand"><i>鲤</i>锦鲤运营后台</div>
+          <div class="mi on">举报复核</div>
+          <div class="mi">申诉处理</div>
+          <div class="mi">内容管理</div>
+          <div class="mi">用户管理</div>
+          <div class="mi">分类纠错</div>
+          <div class="mi">数据看板</div>
+        </aside>
+        <main class="amain">
+          <div class="dhead" style="margin-bottom:16px">
+            <div><h3 style="font-size:20px">举报复核</h3><p>高优先：科普虚假医疗建议优先处理</p></div>
+            <div class="row gap8">
+              <select class="field" style="padding:8px 12px;font-size:12px"><option>全部状态</option></select>
+              <button class="btn sm" style="height:34px">批量处理</button>
+            </div>
+          </div>
+
+          <div class="kpi">
+            <div><b style="color:var(--danger)">5</b><span>高优先待处理</span></div>
+            <div><b>12</b><span>普通待处理</span></div>
+            <div><b style="color:var(--ok)">31</b><span>今日已处理</span></div>
+            <div><b>4.2h</b><span>平均处理时长</span></div>
+          </div>
+
+          <table class="tbl">
+            <thead>
+              <tr><th style="width:78px">优先级</th><th>目标内容</th><th style="width:150px">举报原因</th><th style="width:72px">次数</th><th style="width:112px">提交时间</th><th style="width:176px">操作</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="tag bad">高优先</span></td>
+                <td><div class="ttl">《猫咪便秘三天就能自愈》</div><div class="caption" style="margin-top:3px">科普帖 · 作者：养猫小课堂</div></td>
+                <td>虚假医疗建议</td><td>3</td><td>10 分钟前</td>
+                <td><span class="chip" style="border-color:#F6C9B8;color:var(--brand-deep)">下架</span> <span class="chip">驳回</span> <span class="chip">详情</span></td>
+              </tr>
+              <tr>
+                <td><span class="tag bad">高优先</span></td>
+                <td><div class="ttl">《幼猫可以直接喂牛奶》</div><div class="caption" style="margin-top:3px">科普帖 · 作者：匿名</div></td>
+                <td>误导性喂养建议</td><td>2</td><td>32 分钟前</td>
+                <td><span class="chip" style="border-color:#F6C9B8;color:var(--brand-deep)">下架</span> <span class="chip">驳回</span> <span class="chip">详情</span></td>
+              </tr>
+              <tr>
+                <td><span class="tag">普通</span></td>
+                <td><div class="ttl">《布偶幼猫 800 元领养》</div><div class="caption" style="margin-top:3px">领养帖 · 作者：猫舍直供</div></td>
+                <td>疑似有偿领养</td><td>1</td><td>2 小时前</td>
+                <td><span class="chip">下架</span> <span class="chip">驳回</span> <span class="chip">详情</span></td>
+              </tr>
+              <tr>
+                <td><span class="tag">普通</span></td>
+                <td><div class="ttl">《我家猫生了一窝，免费送》</div><div class="caption" style="margin-top:3px">领养帖 · 作者：爱猫人士</div></td>
+                <td>疑似繁殖后院</td><td>1</td><td>3 小时前</td>
+                <td><span class="chip">下架</span> <span class="chip">驳回</span> <span class="chip">详情</span></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="caption" style="margin-top:12px">同页含「申诉处理」与「分类纠错」两个 Tab，可把误归入「其他」的经验贴重新归类。</div>
+        </main>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 05 合规文案 ============ -->
+  <section class="sec">
+    <div class="sec-head">
+      <span class="sec-idx">05</span><h2 class="sec-title">合规文案草案</h2>
+      <p class="sec-desc">参考同类领养平台通行表述拟定，上线前建议法务复核</p>
+    </div>
+    <div class="notes-grid">
+      <div class="note-card legal">
+        <h4>未成年人保护</h4>
+        <p><b>发布与领养限制：</b>根据《中华人民共和国未成年人保护法》，未满十八周岁的用户不得发布待领养信息，亦不得作为领养人。</p>
+        <p><b>年龄核验：</b>平台通过用户主动填写的出生日期及（可选）实名信息进行判断；未提供有效年龄信息时，默认按未成年处理，相关功能暂不开放。</p>
+        <p><b>申诉：</b>若因信息缺失被限制，可在「我的 → 编辑资料」补充后重新提交；如判断有误，可通过「消息 → 发起申诉」提交材料。</p>
+      </div>
+      <div class="note-card legal">
+        <h4>隐私政策要点</h4>
+        <p><b>收集范围：</b>仅收集提供服务所必需的信息——昵称、头像、手机号（用于登录与安全校验）、城市（用于匹配同城领养）、发布内容与图片。</p>
+        <p><b>联系方式可见性：</b>手机号、微信号等联系方式不会公开展示；仅在双方明确同意后，通过站内会话交换。</p>
+        <p><b>未成年人信息：</b>不主动收集未成年人个人信息；如发现误收集，将在核实后删除。</p>
+        <p><b>用户权利：</b>可随时查看、更正、删除个人信息，或注销账号；注销后 30 日内完成数据清除。</p>
+      </div>
+      <div class="note-card legal">
+        <h4>用户协议要点</h4>
+        <p><b>零交易原则：</b>本平台严禁任何形式的有偿领养、买卖、配种、广告导流。一经核实，内容下架并视情节限制或封禁账号。</p>
+        <p><b>内容规范：</b>禁止发布虚假医疗建议、虐待动物、诱导私下交易等内容；AI 审核未通过的内容不会公开展示，用户可修改重发或申诉。</p>
+        <p><b>责任边界：</b>平台提供信息发布与撮合服务，领养过程中的健康、运输、饲养责任由双方自行承担；平台建议签订书面领养协议并保留沟通记录。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 06 规范 ============ -->
+  <section class="sec">
+    <div class="sec-head">
+      <span class="sec-idx">06</span><h2 class="sec-title">上线级规范（已按决策调整）</h2>
+      <p class="sec-desc">小程序优先 · 宽屏独立布局 · 无深色模式</p>
+    </div>
+    <div class="notes-grid">
+      <div class="note-card">
+        <h4>响应式 / 多端</h4>
+        <ul>
+          <li><b>小程序：</b>375 基准，<code>rpx</code> 布局；右上胶囊按钮区域高度 <code>≥88rpx</code> 留白，自定义导航不可与其重叠。</li>
+          <li><b>H5 手机：</b>320–767px 复用同一套布局。</li>
+          <li><b>H5 桌面 ≥1024px：</b>切换为顶部导航 + 三列栅格（见 03 区块），内容限宽 <code>1180px</code>，不再拉伸手机版。</li>
+          <li><b>768–1023px 平板：</b>两列栅格 + 顶部导航折叠为汉堡菜单。</li>
+          <li>底部操作栏统一叠加 <code>env(safe-area-inset-bottom)</code>。</li>
+          <li>明确<b>不做深色模式</b>：所有颜色以浅色主题为准，不预留 dark token。</li>
+        </ul>
+      </div>
+      <div class="note-card">
+        <h4>一致性</h4>
+        <ul>
+          <li>Token 化：颜色 / 字号 / 圆角 / 阴影统一变量，页面内禁止硬编码色值。</li>
+          <li>单一主行动色：<b>朱橙</b>只用于提交、领养、发布；<b>墨青</b>用于品牌与 AI 模块；绿色仅表达"通过 / 可用"状态。</li>
+          <li>TabBar 5 个线性图标同一套（见 01 区块），选中态着色不换形。</li>
+          <li>卡片统一 <code>16px 圆角 + 1px 边线 + shadow-1</code>；浮层用 shadow-2。</li>
+          <li>标签语义固定：绿=可用，琥珀=待处理，红=拦截，橙=主题分类。</li>
+        </ul>
+      </div>
+      <div class="note-card">
+        <h4>易用性</h4>
+        <ul>
+          <li>触控热区 <code>≥44×44px</code>；FAB 距 TabBar <code>≥18px</code>。</li>
+          <li>提交前 <code>trim</code> 校验并就近提示，不用弹窗打断。</li>
+          <li>异步三态：加载（按钮 loading / 骨架屏）、成功（说明"下一步"）、失败（原因 + 可重试）。</li>
+          <li>消息实时性：WebSocket 连接状态可见（在线 / 连接中），断线自动重连并补拉未读。</li>
+          <li>空状态必须给唯一出口；限制类提示说明"为什么 + 怎么办"。</li>
+          <li>正文对比度 ≥ 7:1，辅助文字 ≥ 4.5:1（WCAG AA）。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <footer>幸运锦鲤 · UI 重构确认稿 v2 · 静态设计稿，未改动项目源码 · 宠物图由文生图接口生成，上线替换为真实素材</footer>
+</div>
+</body>
+</html>
