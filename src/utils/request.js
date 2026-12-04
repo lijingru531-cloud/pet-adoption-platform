@@ -5,12 +5,30 @@
  * 仅「真实云端模式（USE_MOCK=false）」下被 services/cloud.js 调用；
  * Mock 模式直接读写本地存储，不经过此网关。
  *
- * 统一响应结构：{ code, data, message }
+ * 统一响应结构：{ code, msg, data }
  */
 import ENV from '@/env';
-import { ERROR_CODE, ERROR_MESSAGE, fail } from '@/constants/errorCode';
+import { ERROR_CODE, ERROR_MESSAGE, fail, normalize } from '@/constants/errorCode';
+import { gotoLogin, clearAuthStorage } from '@/utils/login-guard';
+
+/** 请求超时时间（毫秒） */
+const REQUEST_TIMEOUT = 15000;
 
 let loadingCount = 0;
+/** 登录失效跳转去重，避免并发请求触发多次跳转 */
+let authRedirecting = false;
+
+/** 统一处理登录失效：清理本地登录态并跳转登录页 */
+function handleAuthExpired(msg) {
+  clearAuthStorage();
+  if (authRedirecting) return;
+  authRedirecting = true;
+  uni.showToast({ title: msg || ERROR_MESSAGE[ERROR_CODE.UNAUTHORIZED], icon: 'none' });
+  setTimeout(() => {
+    authRedirecting = false;
+  }, 1500);
+  gotoLogin();
+}
 
 function showLoading(title = '加载中') {
   loadingCount += 1;
@@ -55,8 +73,16 @@ export function request({ url, method = 'POST', data = {}, auth = true, showLoad
       method,
       data,
       header,
+      timeout: REQUEST_TIMEOUT,
       success: (res) => {
-        const body = res.data;
+        const body = normalize(res.data);
+        // 登录失效：HTTP 401 或业务码 1001
+        if (res.statusCode === 401 || (body && body.code === ERROR_CODE.UNAUTHORIZED)) {
+          const msg = (body && (body.msg || body.message)) || ERROR_MESSAGE[ERROR_CODE.UNAUTHORIZED];
+          handleAuthExpired(msg);
+          reject(fail(ERROR_CODE.UNAUTHORIZED, msg));
+          return;
+        }
         if (res.statusCode >= 200 && res.statusCode < 300 && body && typeof body.code === 'number') {
           resolve(body);
           return;
@@ -64,10 +90,17 @@ export function request({ url, method = 'POST', data = {}, auth = true, showLoad
         // 网络层异常归一
         const code =
           res.statusCode === 401 ? ERROR_CODE.UNAUTHORIZED : ERROR_CODE.SERVER_ERROR;
-        reject(fail(code, body && body.message) || ERROR_MESSAGE[code]);
+        reject(fail(code, (body && (body.msg || body.message)) || ERROR_MESSAGE[code]));
       },
       fail: (err) => {
-        reject(fail(ERROR_CODE.SERVER_ERROR, err && err.errMsg) || '网络请求失败');
+        const errMsg = (err && (err.errMsg || err.msg)) || '';
+        const isTimeout = /timeout/i.test(errMsg);
+        reject(
+          fail(
+            ERROR_CODE.SERVER_ERROR,
+            isTimeout ? '请求超时，请检查网络后重试' : errMsg || '网络请求失败'
+          )
+        );
       },
       complete: () => {
         if (showLoading) hideLoading();

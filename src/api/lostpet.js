@@ -5,6 +5,6 @@
  * 地图能力本期不做（街道级模糊预留）。
  */
 export const createLostPetMark = () =>
-  Promise.resolve({ code: 0, data: null, message: '寻宠地图将于 Sprint 4 上线' });
+  Promise.resolve({ code: 0, data: null, msg: '寻宠地图将于 Sprint 4 上线' });
 export const listNearbyLostPet = () =>
-  Promise.resolve({ code: 0, data: [], message: '敬请期待' });
+  Promise.resolve({ code: 0, data: [], msg: '敬请期待' });

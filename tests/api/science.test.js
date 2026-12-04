@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+﻿import { describe, it, expect, beforeEach } from 'vitest';
 import * as apiAuth from '@/api/auth';
 import * as apiScience from '@/api/science';
 import { ERROR_CODE } from '@/constants/errorCode';
@@ -26,7 +26,7 @@ describe('api/science - 列表/详情 信封结构', () => {
   it('listSciencePosts 返回 {code,data,message} 且 data.list 为数组', async () => {
     const r = await apiScience.listSciencePosts({});
     expect(r.code).toBe(ERROR_CODE.SUCCESS);
-    expect(r).toHaveProperty('message');
+    expect(r).toHaveProperty('msg');
     expect(Array.isArray(r.data.list)).toBe(true);
     expect(r.data.total).toBeGreaterThan(0);
   });

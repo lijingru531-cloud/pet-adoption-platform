@@ -26,21 +26,21 @@ describe('constants/errorCode', () => {
     }
   });
 
-  it('ok() 返回 {code:0, data, message}', () => {
+  it('ok() 返回 {code:0, data, msg}', () => {
     const r = ok({ a: 1 }, 'ok-msg');
-    expect(r).toEqual({ code: 0, data: { a: 1 }, message: 'ok-msg' });
+    expect(r).toEqual({ code: 0, msg: 'ok-msg', data: { a: 1 } });
   });
 
-  it('fail() 返回 {code, data:null, message}', () => {
+  it('fail() 返回 {code, data:null, msg}', () => {
     const r = fail(ERROR_CODE.FORBIDDEN, '无权限');
     expect(r.code).toBe(ERROR_CODE.FORBIDDEN);
     expect(r.data).toBeNull();
-    expect(r.message).toBe('无权限');
+    expect(r.msg).toBe('无权限');
   });
 
-  it('fail() 缺省 message 回落到 ERROR_MESSAGE 文案', () => {
+  it('fail() 缺省 msg 回落到 ERROR_MESSAGE 文案', () => {
     const r = fail(ERROR_CODE.NOT_FOUND);
-    expect(r.message).toBe(ERROR_MESSAGE[ERROR_CODE.NOT_FOUND]);
+    expect(r.msg).toBe(ERROR_MESSAGE[ERROR_CODE.NOT_FOUND]);
   });
 });
 
