@@ -42,18 +42,40 @@ export const RISK_LEVEL = {
   HIGH: 'high',
 };
 
-/** 物种 */
+/** 物种（下拉选项，值提交后端；新增物种只需在此追加并补充 LABEL/OPTIONS） */
 export const SPECIES = {
   CAT: 'cat',
   DOG: 'dog',
+  RABBIT: 'rabbit',
+  HAMSTER: 'hamster',
+  BIRD: 'bird',
+  FISH: 'fish',
+  REPTILE: 'reptile',
   OTHER: 'other',
 };
 
 export const SPECIES_LABEL = {
   [SPECIES.CAT]: '猫',
   [SPECIES.DOG]: '狗',
+  [SPECIES.RABBIT]: '兔子',
+  [SPECIES.HAMSTER]: '仓鼠',
+  [SPECIES.BIRD]: '鸟类',
+  [SPECIES.FISH]: '鱼类',
+  [SPECIES.REPTILE]: '龟/爬宠',
   [SPECIES.OTHER]: '其他',
 };
+
+/** 物种下拉选项：value 提交后端，label 展示；品种下拉见 constants/breed.js */
+export const SPECIES_OPTIONS = [
+  { value: SPECIES.CAT, label: SPECIES_LABEL[SPECIES.CAT] },
+  { value: SPECIES.DOG, label: SPECIES_LABEL[SPECIES.DOG] },
+  { value: SPECIES.RABBIT, label: SPECIES_LABEL[SPECIES.RABBIT] },
+  { value: SPECIES.HAMSTER, label: SPECIES_LABEL[SPECIES.HAMSTER] },
+  { value: SPECIES.BIRD, label: SPECIES_LABEL[SPECIES.BIRD] },
+  { value: SPECIES.FISH, label: SPECIES_LABEL[SPECIES.FISH] },
+  { value: SPECIES.REPTILE, label: SPECIES_LABEL[SPECIES.REPTILE] },
+  { value: SPECIES.OTHER, label: SPECIES_LABEL[SPECIES.OTHER] },
+];
 
 /** 性别 */
 export const GENDER = {

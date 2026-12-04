@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+﻿import { describe, it, expect, beforeEach } from 'vitest';
 import { services } from '@/services';
 import * as apiAuth from '@/api/auth';
 import * as apiPost from '@/api/post';
@@ -52,7 +52,7 @@ describe('api 层（Mock 模式）统一返回结构', () => {
     for (const r of results) {
       expect(r).toHaveProperty('code');
       expect(typeof r.code).toBe('number');
-      expect(r).toHaveProperty('message');
+      expect(r).toHaveProperty('msg');
       expect(r).toHaveProperty('data');
     }
   });
