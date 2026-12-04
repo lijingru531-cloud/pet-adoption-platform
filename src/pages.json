@@ -2,6 +2,7 @@
   "easycom": {
     "autoscan": true,
     "custom": {
+      "^up-(.*)": "uview-plus/components/u-$1/u-$1.vue",
       "^u-(.*)": "uview-plus/components/u-$1/u-$1.vue",
       "^uni-(.*)": "@dcloudio/uni-ui/lib/uni-$1/uni-$1.vue"
     }
@@ -9,91 +10,132 @@
   "pages": [
     {
       "path": "pages/home/index",
-      "style": { "navigationBarTitleText": "幸运锦鲤 · 宠物领养", "navigationBarBackgroundColor": "#2979ff", "navigationBarTextStyle": "white" }
+      "style": { "navigationBarTitleText": "幸运锦鲤", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
     },
     {
       "path": "pages/adopt/list",
-      "style": { "navigationBarTitleText": "领养" }
+      "style": { "navigationBarTitleText": "领养", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
     },
     {
       "path": "pages/adopt/detail",
-      "style": { "navigationBarTitleText": "宠物详情", "enablePullDownRefresh": false }
+      "style": { "navigationBarTitleText": "宠物详情", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black", "enablePullDownRefresh": false }
     },
     {
       "path": "pages/publish/index",
-      "style": { "navigationBarTitleText": "发布待领养" }
+      "style": { "navigationBarTitleText": "发布待领养", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
     },
     {
       "path": "pages/science/list",
-      "style": { "navigationBarTitleText": "养宠科普" }
+      "style": { "navigationBarTitleText": "养宠科普", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
     },
     {
       "path": "pages/science/post",
-      "style": { "navigationBarTitleText": "发布科普帖" }
+      "style": { "navigationBarTitleText": "发布经验贴", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
+    },
+    {
+      "path": "pages/science/detail",
+      "style": { "navigationBarTitleText": "科普详情", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
     },
     {
       "path": "pages/science/ai-chat",
-      "style": { "navigationBarTitleText": "AI 科普问答" }
+      "style": { "navigationBarTitleText": "AI 科普问答", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
     },
     {
       "path": "pages/search/index",
-      "style": { "navigationBarTitleText": "全局搜索" }
+      "style": { "navigationBarTitleText": "全局搜索", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
     },
     {
       "path": "pages/message/conversation-list",
-      "style": { "navigationBarTitleText": "我的会话" }
+      "style": { "navigationBarTitleText": "我的会话", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
     },
     {
       "path": "pages/message/chat",
-      "style": { "navigationBarTitleText": "会话", "navigationStyle": "default" }
+      "style": { "navigationBarTitleText": "会话", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black", "navigationStyle": "default" }
     },
     {
       "path": "pages/message/notification",
-      "style": { "navigationBarTitleText": "消息通知" }
+      "style": { "navigationBarTitleText": "消息", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
+    },
+    {
+      "path": "pages/message/appeal",
+      "style": { "navigationBarTitleText": "发起申诉", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
+    },
+    {
+      "path": "pages/admin/review",
+      "style": { "navigationBarTitleText": "运营复核台", "navigationBarBackgroundColor": "#24504D", "navigationBarTextStyle": "white" }
     },
     {
       "path": "pages/mine/index",
-      "style": { "navigationBarTitleText": "我的" }
+      "style": { "navigationBarTitleText": "我的", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
     },
     {
       "path": "pages/mine/profile",
-      "style": { "navigationBarTitleText": "编辑资料" }
+      "style": { "navigationBarTitleText": "编辑资料", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
     },
     {
       "path": "pages/mine/myposts",
-      "style": { "navigationBarTitleText": "我的发布" }
+      "style": { "navigationBarTitleText": "我的发布", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
     },
     {
       "path": "pages/mine/favorites",
-      "style": { "navigationBarTitleText": "我的收藏" }
+      "style": { "navigationBarTitleText": "我的收藏", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
+    },
+    {
+      "path": "pages/mine/settings",
+      "style": { "navigationBarTitleText": "设置", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
+    },
+    {
+      "path": "pages/mine/about",
+      "style": { "navigationBarTitleText": "关于", "navigationBarBackgroundColor": "#F8F6F3", "navigationBarTextStyle": "black" }
     },
     {
       "path": "pages/login/index",
-      "style": { "navigationBarTitleText": "登录", "navigationBarBackgroundColor": "#2979ff", "navigationBarTextStyle": "white" }
-    },
-    {
-      "path": "pages/lostpet/index",
-      "style": { "navigationBarTitleText": "地图寻宠" }
+      "style": { "navigationBarTitleText": "登录", "navigationBarBackgroundColor": "#E4572E", "navigationBarTextStyle": "white" }
     }
   ],
   "tabBar": {
-    "color": "#909399",
-    "selectedColor": "#2979ff",
+    "color": "#8A9099",
+    "selectedColor": "#E4572E",
     "backgroundColor": "#ffffff",
-    "borderStyle": "black",
+    "borderStyle": "white",
     "list": [
-      { "pagePath": "pages/home/index", "text": "首页" },
-      { "pagePath": "pages/adopt/list", "text": "领养" },
-      { "pagePath": "pages/science/list", "text": "科普" },
-      { "pagePath": "pages/message/notification", "text": "消息" },
-      { "pagePath": "pages/mine/index", "text": "我的" }
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页",
+        "iconPath": "static/tabbar/home.png",
+        "selectedIconPath": "static/tabbar/home-active.png"
+      },
+      {
+        "pagePath": "pages/adopt/list",
+        "text": "领养",
+        "iconPath": "static/tabbar/adopt.png",
+        "selectedIconPath": "static/tabbar/adopt-active.png"
+      },
+      {
+        "pagePath": "pages/science/list",
+        "text": "科普",
+        "iconPath": "static/tabbar/science.png",
+        "selectedIconPath": "static/tabbar/science-active.png"
+      },
+      {
+        "pagePath": "pages/message/notification",
+        "text": "消息",
+        "iconPath": "static/tabbar/message.png",
+        "selectedIconPath": "static/tabbar/message-active.png"
+      },
+      {
+        "pagePath": "pages/mine/index",
+        "text": "我的",
+        "iconPath": "static/tabbar/mine.png",
+        "selectedIconPath": "static/tabbar/mine-active.png"
+      }
     ]
   },
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarTitleText": "幸运锦鲤",
-    "navigationBarBackgroundColor": "#ffffff",
-    "backgroundColor": "#f5f6f8"
+    "navigationBarBackgroundColor": "#F8F6F3",
+    "backgroundColor": "#F8F6F3"
   },
   "condition": {
     "current": 0,
