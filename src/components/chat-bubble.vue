@@ -13,7 +13,7 @@
 
     <!-- 联系方式卡（仅双方可见） -->
     <view v-else-if="message.type === 'contact'" class="bubble contact" @click="onContactTap">
-      <u-icon name="phone" color="#2979ff" size="28" />
+      <u-icon name="phone" color="#E4572E" size="28" />
       <view class="contact-body">
         <text class="contact-type">{{ contactTypeLabel }}</text>
         <text class="contact-value">{{ revealed ? contactValue : masked }}</text>
@@ -31,7 +31,8 @@
 
 <script setup>
 import { computed, ref } from 'vue';
-import { MESSAGE_TYPE, CONTACT_TYPE } from '@/constants/config';
+import { MESSAGE_TYPE } from '@/constants/enum';
+import { CONTACT_TYPE } from '@/constants/config';
 import { decryptContact, maskMobile } from '@/utils/crypto';
 
 const props = defineProps({
@@ -82,7 +83,7 @@ function preview() {
     border-top-left-radius: 4rpx;
   }
   .self .text {
-    background: #2979ff;
+    background: #E4572E;
     color: #fff;
     border-top-left-radius: 20rpx;
     border-top-right-radius: 4rpx;
@@ -106,8 +107,8 @@ function preview() {
     display: flex;
     align-items: center;
     gap: 14rpx;
-    background: #ecf5ff;
-    color: #2979ff;
+    background: #FDEFE9;
+    color: #E4572E;
     .contact-body { display: flex; flex-direction: column; }
     .contact-type { font-size: 22rpx; color: #909399; }
     .contact-value { font-size: 28rpx; font-weight: 600; }

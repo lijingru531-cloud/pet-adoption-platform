@@ -3,12 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <script>
-      var coverSupport = false;
-      try {
-        coverSupport = 'CSS' in window && typeof new CSSStyleDeclaration().zoom === 'string';
-      } catch (e) {
-        coverSupport = false;
-      }
+      var coverSupport = (function () {
+        try {
+          return 'CSS' in window && typeof document.createElement('div').style.zoom === 'string';
+        } catch (e) {
+          return false;
+        }
+      })();
       document.write(
         '<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no' +
           (coverSupport ? ',viewport-fit=cover' : '') +

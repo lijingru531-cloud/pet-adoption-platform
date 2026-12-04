@@ -1,4 +1,4 @@
-<template>
+﻿﻿﻿﻿<template>
   <view class="chat" v-if="store.current">
     <!-- 头部：发帖人显示接受/拒绝 -->
     <view class="chat-header" v-if="store.current.isPublisher && store.current.status === 'active'">
@@ -153,7 +153,7 @@ function onRevealContact() {
 async function doSend(payload) {
   const res = await store.send({ conversationId: convId.value, ...payload });
   if (res.code !== 0) {
-    uni.$u.toast(res.message);
+    uni.$u.toast(res.msg);
     return;
   }
   refreshAndScroll();
@@ -184,7 +184,7 @@ function onDecide(action) {
         uni.$u.toast(action === 'accept' ? '已接受' : '已拒绝');
         store.fetchDetail(convId.value);
       } else {
-        uni.$u.toast(res.message);
+        uni.$u.toast(res.msg);
       }
     },
   });
@@ -196,7 +196,7 @@ function onDecide(action) {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  background: #f5f6f8;
+  background: #f8f6f3;
   .chat-header {
     display: flex;
     gap: 16rpx;
@@ -216,7 +216,7 @@ function onDecide(action) {
     padding: 16rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
     background: #fff;
     border-top: 1rpx solid #eee;
-    .input { flex: 1; background: #f5f6f8; border-radius: 100rpx; padding: 0 24rpx; }
+    .input { flex: 1; background: #f8f6f3; border-radius: 100rpx; padding: 0 24rpx; }
   }
   .contact-form {
     padding: 30rpx;

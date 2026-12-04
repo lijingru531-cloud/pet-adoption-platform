@@ -1,6 +1,34 @@
 /**
  * 全局样式（统一 UI 风格）
+ * 设计语言：锦鲤朱橙 #E4572E + 墨青 #24504D
+ * 所有页面统一取用令牌，禁止页面硬编码颜色/圆角。
  */
+@import '@/../node_modules/uview-plus/theme.scss';
+
+page {
+  --brand: #e4572e;
+  --brand-deep: #c23f1c;
+  --brand-soft: #fdefe9;
+  --teal: #24504d;
+  --teal-soft: #e7efee;
+  --ok: #2e9e7e;
+  --ok-soft: #e9f7f1;
+  --warn: #e8a33d;
+  --warn-soft: #fdf4e5;
+  --danger: #d64545;
+  --danger-soft: #fbebeb;
+  --ink: #1e2226;
+  --ink-2: #4b5563;
+  --muted: #8a9099;
+  --line: #ede8e2;
+  --bg: #f8f6f3;
+  --card: #ffffff;
+
+  background-color: #f8f6f3;
+  color: #1e2226;
+  font-size: 28rpx;
+  -webkit-font-smoothing: antialiased;
+}
 
 * {
   box-sizing: border-box;
@@ -9,27 +37,300 @@
 view,
 text,
 image,
-button {
-  font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif;
+button,
+input,
+textarea {
+  font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
 }
 
 image {
   display: block;
 }
 
-.u-button {
-  border-radius: 100rpx;
+/* ============ 页面容器 ============ */
+.app-page {
+  min-height: 100vh;
+  background: #f8f6f3;
+  padding-bottom: 32rpx;
 }
 
-// 通用卡片
+/* ============ 卡片 ============ */
 .card {
   background: #fff;
+  border: 1rpx solid #ede8e2;
   border-radius: 16rpx;
+  box-shadow: 0 2rpx 4rpx rgba(30, 34, 38, 0.04), 0 8rpx 24rpx rgba(30, 34, 38, 0.05);
 }
 
-// 文本省略
+/* ============ 标签 / 胶囊 ============ */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 20rpx;
+  line-height: 1;
+  padding: 8rpx 16rpx;
+  border-radius: 999rpx;
+  background: #f8f6f3;
+  color: #4b5563;
+  border: 1rpx solid #ede8e2;
+  white-space: nowrap;
+}
+.tag.brand {
+  background: #fdefe9;
+  color: #c23f1c;
+  border-color: #f7d2c4;
+}
+.tag.ok {
+  background: #e9f7f1;
+  color: #1f7c61;
+  border-color: #cdeadf;
+}
+.tag.warn {
+  background: #fdf4e5;
+  color: #a56e17;
+  border-color: #f4e2c2;
+}
+.tag.bad {
+  background: #fbebeb;
+  color: #a93232;
+  border-color: #f1cccc;
+}
+.tag.teal {
+  background: #e7efee;
+  color: #24504d;
+  border-color: #d3e2e0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22rpx;
+  line-height: 1;
+  padding: 12rpx 22rpx;
+  border-radius: 999rpx;
+  background: #fff;
+  color: #4b5563;
+  border: 1rpx solid #ede8e2;
+  white-space: nowrap;
+}
+.chip.on {
+  background: #e4572e;
+  border-color: #e4572e;
+  color: #fff;
+  font-weight: 600;
+}
+
+/* ============ 按钮 ============ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  height: 88rpx;
+  padding: 0 40rpx;
+  border-radius: 999rpx;
+  border: 0;
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #fff;
+  background: #e4572e;
+  box-shadow: 0 12rpx 32rpx rgba(228, 87, 46, 0.28);
+}
+.btn.block {
+  width: 100%;
+}
+.btn.ghost {
+  background: #fff;
+  color: #1e2226;
+  border: 1rpx solid #ede8e2;
+  box-shadow: none;
+}
+.btn.soft {
+  background: #fdefe9;
+  color: #c23f1c;
+  box-shadow: none;
+}
+.btn.sm {
+  height: 64rpx;
+  padding: 0 28rpx;
+  font-size: 24rpx;
+}
+.btn[disabled],
+.btn.disabled {
+  background: #e9e5e0;
+  color: #a9a29b;
+  box-shadow: none;
+}
+
+/* ============ 文本层级 ============ */
+.h1 {
+  font-size: 44rpx;
+  font-weight: 800;
+  letter-spacing: -0.8rpx;
+  color: #1e2226;
+}
+.h2 {
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1e2226;
+}
+.body {
+  font-size: 26rpx;
+  line-height: 1.65;
+  color: #4b5563;
+}
+.meta {
+  font-size: 22rpx;
+  color: #8a9099;
+}
+.caption {
+  font-size: 22rpx;
+  color: #8a9099;
+}
+.see {
+  font-size: 24rpx;
+  color: #e4572e;
+  font-weight: 600;
+}
+
+/* ============ 区块标题（左侧朱橙竖条） ============ */
+.sechead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 44rpx 0 20rpx;
+}
+.sechead-title {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  font-size: 30rpx;
+  font-weight: 700;
+  color: #1e2226;
+}
+.sechead-title::before {
+  content: '';
+  width: 6rpx;
+  height: 26rpx;
+  border-radius: 4rpx;
+  background: #e4572e;
+}
+
+/* ============ 表单 ============ */
+.label {
+  display: block;
+  font-size: 24rpx;
+  font-weight: 600;
+  color: #4b5563;
+  margin-bottom: 12rpx;
+}
+.label.required::after {
+  content: '*';
+  color: #d64545;
+  margin-left: 4rpx;
+}
+.field {
+  background: #fff;
+  border: 1rpx solid #ede8e2;
+  border-radius: 12rpx;
+  padding: 24rpx 28rpx;
+  font-size: 26rpx;
+  color: #1e2226;
+  line-height: 1.6;
+}
+.field.placeholder {
+  color: #8a9099;
+}
+.field:focus,
+.field.focus {
+  border-color: #e4572e;
+  box-shadow: 0 0 0 6rpx rgba(228, 87, 46, 0.12);
+}
+
+/* ============ 分段控件 ============ */
+.seg {
+  display: flex;
+  background: #f0ece7;
+  border-radius: 999rpx;
+  padding: 6rpx;
+  gap: 4rpx;
+}
+.seg-item {
+  flex: 1;
+  text-align: center;
+  font-size: 24rpx;
+  padding: 14rpx 0;
+  border-radius: 999rpx;
+  color: #4b5563;
+}
+.seg-item.on {
+  background: #fff;
+  color: #1e2226;
+  font-weight: 700;
+  box-shadow: 0 2rpx 6rpx rgba(0, 0, 0, 0.08);
+}
+
+/* ============ 列表行 ============ */
+.lrow {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+  padding: 26rpx 0;
+  border-bottom: 1rpx solid #ede8e2;
+}
+.lrow:last-child {
+  border-bottom: 0;
+}
+.avatar {
+  width: 84rpx;
+  height: 84rpx;
+  border-radius: 26rpx;
+  background: #fdefe9;
+  display: grid;
+  place-items: center;
+  font-size: 32rpx;
+  flex: 0 0 auto;
+}
+.chev {
+  color: #c6cbd1;
+  font-size: 30rpx;
+}
+
+/* 文本省略 */
 .ellipsis {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.u-button {
+  border-radius: 100rpx;
+}
+
+/* ============ 桌面端（≥1024px） ============ */
+@media (min-width: 1024px) {
+  /* 桌面端使用自定义顶部导航，隐藏原生标题栏与底部 TabBar */
+  uni-page-head {
+    display: none !important;
+  }
+  uni-tabbar {
+    display: none !important;
+  }
+  .app-page {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 24px 24px 64px;
+    min-height: 100vh;
+  }
+  .only-mobile {
+    display: none !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  .only-desktop {
+    display: none !important;
+  }
 }

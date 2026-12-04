@@ -1,31 +1,23 @@
 <template>
   <view class="science-card" @click="onClick">
-    <image class="cover" :src="post.cover" mode="aspectFill" lazy-load />
+    <view class="cover">
+      <image class="cover-img" :src="post.cover || PLACEHOLDER_COVER" mode="aspectFill" lazy-load />
+    </view>
     <view class="info">
-      <view class="title-row">
-        <text class="title">{{ post.title || '未命名科普' }}</text>
-        <text class="cat">{{ categoryLabel }}</text>
+      <view class="title">{{ post.title || '未命名科普' }}</view>
+      <view class="ptags">
+        <text class="tag" :class="catClass">{{ categoryLabel }}</text>
+        <text v-for="t in tags" :key="t" class="tag">{{ t }}</text>
       </view>
-      <view v-if="post.summary" class="summary">{{ post.summary }}</view>
-      <view class="tags">
-        <text
-          v-for="t in post.tags"
-          :key="t"
-          class="tag"
-          @click.stop="onTag(t)"
-        >{{ t }}</text>
-      </view>
-      <view class="meta">
-        <text class="author">{{ authorName }}</text>
-        <text class="views">{{ (post.views || 0) }} 浏览</text>
-      </view>
+      <view class="meta">{{ authorName }} · {{ post.views || 0 }} 浏览</view>
     </view>
   </view>
 </template>
 
 <script setup>
 import { computed } from 'vue';
-import { SCIENCE_CATEGORY_LABEL } from '@/constants/enum';
+import { SCIENCE_CATEGORY, SCIENCE_CATEGORY_LABEL } from '@/constants/enum';
+import { PLACEHOLDER_COVER } from '@/constants/appInfo';
 
 const props = defineProps({
   post: { type: Object, required: true },
@@ -35,87 +27,80 @@ const emit = defineEmits(['click', 'tag']);
 const categoryLabel = computed(
   () => SCIENCE_CATEGORY_LABEL[props.post.category] || props.post.category || '科普'
 );
+const catClass = computed(() => {
+  const map = {
+    [SCIENCE_CATEGORY.FEEDING]: 'brand',
+    [SCIENCE_CATEGORY.HEALTH]: 'ok',
+    [SCIENCE_CATEGORY.BEHAVIOR]: 'teal',
+    [SCIENCE_CATEGORY.ADOPTION]: 'warn',
+  };
+  return map[props.post.category] || '';
+});
+const tags = computed(() =>
+  (props.post.tags || []).filter((t) => t !== categoryLabel.value).slice(0, 2)
+);
 const authorName = computed(() => {
   const a = props.post.author;
-  return (a && a.nickname) || '匿名作者';
+  return (a && a.nickname) || '爱心救助站';
 });
 
 function onClick() {
   emit('click', props.post);
 }
-function onTag(t) {
-  emit('tag', t);
-}
 </script>
 
 <style scoped lang="scss">
 .science-card {
-  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 24rpx;
+  padding: 20rpx;
   background: #fff;
+  border: 1rpx solid #ede8e2;
   border-radius: 16rpx;
-  overflow: hidden;
-  box-shadow: 0 4rpx 16rpx rgba(0, 0, 0, 0.05);
+  box-shadow: 0 2rpx 4rpx rgba(30, 34, 38, 0.04), 0 8rpx 24rpx rgba(30, 34, 38, 0.05);
+  &:active {
+    transform: scale(0.99);
+  }
   .cover {
-    width: 100%;
-    height: 260rpx;
-    background: #f5f5f5;
+    width: 176rpx;
+    height: 176rpx;
+    flex: 0 0 176rpx;
+    border-radius: 12rpx;
+    overflow: hidden;
+    background: #f4efe9;
+    .cover-img {
+      width: 100%;
+      height: 100%;
+    }
   }
   .info {
-    padding: 16rpx 20rpx 20rpx;
-    .title-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12rpx;
-      .title {
-        font-size: 30rpx;
-        font-weight: 600;
-        color: #303133;
-        flex: 1;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-      .cat {
-        flex-shrink: 0;
-        font-size: 20rpx;
-        color: #19be6b;
-        background: #e8f8ef;
-        padding: 2rpx 12rpx;
-        border-radius: 100rpx;
-      }
-    }
-    .summary {
-      margin-top: 10rpx;
-      font-size: 24rpx;
-      color: #606266;
-      line-height: 1.4;
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    .tags {
-      margin-top: 12rpx;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8rpx;
-      .tag {
-        font-size: 20rpx;
-        color: #2979ff;
-        background: #ecf5ff;
-        padding: 2rpx 12rpx;
-        border-radius: 100rpx;
-      }
-    }
-    .meta {
-      margin-top: 12rpx;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 22rpx;
-      color: #909399;
-    }
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .title {
+    font-size: 27rpx;
+    font-weight: 700;
+    line-height: 1.45;
+    color: #1e2226;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .ptags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8rpx;
+    margin-top: 12rpx;
+  }
+  .meta {
+    margin-top: auto;
+    padding-top: 10rpx;
+    font-size: 21rpx;
+    color: #8a9099;
   }
 }
 </style>

@@ -1,116 +1,111 @@
 <template>
   <view class="filter-bar">
-    <u-row gutter="8">
-      <u-col span="6">
-        <view class="field" @click="openSpecies">
-          <text class="label">{{ speciesLabel || '品种' }}</text>
-          <u-icon name="arrow-down" size="20" color="#909399" />
-        </view>
-      </u-col>
-      <u-col span="6">
-        <view class="field" @click="openGender">
-          <text class="label">{{ genderLabel || '性别' }}</text>
-          <u-icon name="arrow-down" size="20" color="#909399" />
-        </view>
-      </u-col>
-      <u-col span="6">
-        <view class="field" @click="openHealth">
-          <text class="label">{{ healthLabel || '健康' }}</text>
-          <u-icon name="arrow-down" size="20" color="#909399" />
-        </view>
-      </u-col>
-      <u-col span="6">
-        <view class="field" @click="openAge">
-          <text class="label">{{ ageLabel || '年龄' }}</text>
-          <u-icon name="arrow-down" size="20" color="#909399" />
-        </view>
-      </u-col>
-    </u-row>
+    <scroll-view class="chip-scroll" scroll-x :show-scrollbar="false">
+      <view class="chip-row">
+        <text
+          v-for="c in chips"
+          :key="c.key"
+          class="chip"
+          :class="{ on: isActive(c.key) }"
+          @click="pick(c.key)"
+        >{{ c.text }}</text>
+      </view>
+    </scroll-view>
     <view v-if="filter.city" class="city-row">
-      <u-tag :text="`城市：${filter.city}`" size="mini" closable @close="clearCity" />
+      <text class="tag brand">{{ filter.city }} ×</text>
+      <text class="city-clear" @click="clearCity">清除</text>
     </view>
-
-    <u-action-sheet :show="sheet.show" :actions="sheet.actions" title="请选择" @close="sheet.show = false" @select="onSelect" />
   </view>
 </template>
 
 <script setup>
-import { reactive, computed } from 'vue';
-import { SPECIES, SPECIES_LABEL, GENDER, GENDER_LABEL, HEALTH_STATUS, HEALTH_STATUS_LABEL } from '@/constants/enum';
+import { computed } from 'vue';
+import { SPECIES, HEALTH_STATUS } from '@/constants/enum';
 
 const emit = defineEmits(['change']);
 const props = defineProps({
   filter: { type: Object, default: () => ({}) },
 });
 
-const filter = reactive({ ...props.filter });
-const sheet = reactive({ show: false, key: '', actions: [] });
+const chips = [
+  { key: 'all', text: '全部' },
+  { key: 'cat', text: '猫' },
+  { key: 'dog', text: '狗' },
+  { key: 'young', text: '幼年' },
+  { key: 'neutered', text: '已绝育' },
+  { key: 'vaccinated', text: '疫苗齐全' },
+];
 
-const speciesLabel = computed(() => (filter.species ? SPECIES_LABEL[filter.species] : ''));
-const genderLabel = computed(() => (filter.gender ? GENDER_LABEL[filter.gender] : ''));
-const healthLabel = computed(() => (filter.healthStatus ? HEALTH_STATUS_LABEL[filter.healthStatus] : ''));
-const ageLabel = computed(() => {
-  if (filter.ageMax != null) return `≤${filter.ageMax}月`;
-  if (filter.ageMin != null) return `≥${filter.ageMin}月`;
-  return '';
-});
+const hasFilter = computed(
+  () =>
+    !!props.filter.species ||
+    !!props.filter.healthStatus ||
+    props.filter.ageMax != null ||
+    !!props.filter.city
+);
 
-function emitChange() {
-  emit('change', { ...filter });
+function isActive(key) {
+  const f = props.filter;
+  if (key === 'all') return !hasFilter.value;
+  if (key === 'cat') return f.species === SPECIES.CAT;
+  if (key === 'dog') return f.species === SPECIES.DOG;
+  if (key === 'young') return f.ageMax === 12;
+  if (key === 'neutered') return f.healthStatus === HEALTH_STATUS.NEUTERED;
+  if (key === 'vaccinated') return f.healthStatus === HEALTH_STATUS.VACCINATED;
+  return false;
 }
 
-function openSpecies() {
-  sheet.key = 'species';
-  sheet.actions = Object.keys(SPECIES).map((k) => ({ name: SPECIES_LABEL[SPECIES[k]], value: SPECIES[k] }));
-  sheet.show = true;
+function emitPatch(patch) {
+  emit('change', { ...props.filter, ...patch });
 }
-function openGender() {
-  sheet.key = 'gender';
-  sheet.actions = Object.keys(GENDER).map((k) => ({ name: GENDER_LABEL[GENDER[k]], value: GENDER[k] }));
-  sheet.show = true;
+
+function pick(key) {
+  const f = props.filter;
+  if (key === 'all') {
+    return emitPatch({ species: '', gender: '', healthStatus: '', ageMax: null, ageMin: null });
+  }
+  if (key === 'cat' || key === 'dog') {
+    const value = key === 'cat' ? SPECIES.CAT : SPECIES.DOG;
+    return emitPatch({ species: f.species === value ? '' : value });
+  }
+  if (key === 'young') {
+    return emitPatch({ ageMax: f.ageMax === 12 ? null : 12, ageMin: null });
+  }
+  if (key === 'neutered') {
+    const value = HEALTH_STATUS.NEUTERED;
+    return emitPatch({ healthStatus: f.healthStatus === value ? '' : value });
+  }
+  if (key === 'vaccinated') {
+    const value = HEALTH_STATUS.VACCINATED;
+    return emitPatch({ healthStatus: f.healthStatus === value ? '' : value });
+  }
 }
-function openHealth() {
-  sheet.key = 'healthStatus';
-  sheet.actions = Object.keys(HEALTH_STATUS).map((k) => ({ name: HEALTH_STATUS_LABEL[HEALTH_STATUS[k]], value: HEALTH_STATUS[k] }));
-  sheet.show = true;
-}
-function openAge() {
-  sheet.key = 'ageMax';
-  sheet.actions = [
-    { name: '不限', value: '' },
-    { name: '≤6 个月', value: 6 },
-    { name: '≤1 岁', value: 12 },
-    { name: '≤3 岁', value: 36 },
-  ];
-  sheet.show = true;
-}
-function onSelect(item) {
-  const key = sheet.key;
-  if (item.value === '' || item.value == null) delete filter[key];
-  else filter[key] = item.value;
-  sheet.show = false;
-  emitChange();
-}
+
 function clearCity() {
-  delete filter.city;
-  emitChange();
+  emitPatch({ city: '' });
 }
 </script>
 
 <style scoped lang="scss">
 .filter-bar {
-  background: #fff;
-  padding: 16rpx 20rpx;
-  .field {
+  .chip-scroll {
+    width: 100%;
+    white-space: nowrap;
+  }
+  .chip-row {
+    display: inline-flex;
+    gap: 14rpx;
+    padding: 4rpx 2rpx 8rpx;
+  }
+  .city-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    height: 64rpx;
-    padding: 0 20rpx;
-    background: #f5f6f8;
-    border-radius: 100rpx;
-    .label { font-size: 24rpx; color: #606266; }
+    gap: 12rpx;
+    margin-top: 8rpx;
   }
-  .city-row { margin-top: 12rpx; }
+  .city-clear {
+    font-size: 22rpx;
+    color: #8a9099;
+  }
 }
 </style>
