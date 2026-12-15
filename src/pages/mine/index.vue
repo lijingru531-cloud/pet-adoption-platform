@@ -88,10 +88,12 @@ import { onShow } from '@dcloudio/uni-app';
 import { ref } from 'vue';
 import { useUserStore } from '@/store/user';
 import { usePostStore } from '@/store/post';
+import { useConversationStore } from '@/store/conversation';
 import DesktopNav from '@/components/desktop-nav.vue';
 
 const userStore = useUserStore();
 const postStore = usePostStore();
+const convStore = useConversationStore();
 const postCount = ref(0);
 const favCount = ref(0);
 const adoptCount = ref(0);
@@ -138,7 +140,11 @@ onShow(() => {
   if (userStore.isLogin) {
     postStore.fetchMyPosts().then(() => (postCount.value = postStore.myPosts.length));
     postStore.fetchMyFavorites().then(() => (favCount.value = postStore.myFavorites.length));
-    adoptCount.value = postStore.myPosts.filter((p) => p.status === 'adopted').length;
+    // 已领养 = 我作为领养方、会话已被接受的记录数（而非「我发布的帖子中被领养」）
+    convStore.fetchList().then(() => {
+      const myId = userStore.user?._id;
+      adoptCount.value = convStore.list.filter((c) => c.adopterId === myId && c.status === 'accepted').length;
+    });
   }
 });
 </script>

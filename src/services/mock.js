@@ -21,6 +21,8 @@ import {
   SCIENCE_CATEGORY,
 } from '@/constants/enum';
 import { PLACEHOLDER_COVER } from '@/constants/appInfo';
+import { DEMO_ACCOUNTS, getDemoAccount } from '@/constants/demoAccounts';
+import { encryptContact } from '@/utils/crypto';
 
 const users = collection('users');
 const posts = collection('pet_posts');
@@ -330,8 +332,14 @@ const mockBackend = {
       );
       // 筛选
       if (filter.species) list = list.filter((p) => p.species === filter.species);
+      if (filter.breed) list = list.filter((p) => p.breed === filter.breed);
       if (filter.gender) list = list.filter((p) => p.gender === filter.gender);
-      if (filter.healthStatus) list = list.filter((p) => (p.healthStatus || []).includes(filter.healthStatus));
+      // 疫苗 / 绝育筛选：现有数据只记录正向标签，缺失标签时否与未知均可命中。
+      const hasTag = (p, tag) => (p.healthStatus || []).includes(tag);
+      if (filter.vaccination === 'yes') list = list.filter((p) => hasTag(p, 'vaccinated'));
+      else if (['no', 'unknown'].includes(filter.vaccination)) list = list.filter((p) => !hasTag(p, 'vaccinated'));
+      if (filter.neutering === 'yes') list = list.filter((p) => hasTag(p, 'neutered'));
+      else if (['no', 'unknown'].includes(filter.neutering)) list = list.filter((p) => !hasTag(p, 'neutered'));
       if (filter.city) list = list.filter((p) => (p.location || {}).city === filter.city);
       if (filter.ageMax != null) list = list.filter((p) => Number(p.age) <= Number(filter.ageMax));
       if (filter.ageMin != null) list = list.filter((p) => Number(p.age) >= Number(filter.ageMin));
@@ -654,6 +662,7 @@ const mockBackend = {
         type,
         content,
         contactEnc,
+        contactType,
         isContactShared: type === MESSAGE_TYPE.CONTACT,
         aiFlag: '',
         createdAt: Date.now(),
@@ -696,12 +705,34 @@ const mockBackend = {
           aiFlag: '',
           createdAt: Date.now(),
         });
-        pushNotification({
-          userId: conv.adopterId,
-          type: NOTIFICATION_TYPE.ACCEPT,
-          content: '您的领养意向已被接受！',
-          relatedId: conversationId,
-        });
+        // 接受后自动共享发帖人手机号，便于双方沟通（加密存储，仅双方可见）
+        if (user.mobile) {
+          messages.insert({
+            _id: genId('msg'),
+            conversationId,
+            senderId: user._id,
+            type: MESSAGE_TYPE.CONTACT,
+            content: user.mobile,
+            contactEnc: encryptContact(user.mobile),
+            contactType: 'mobile',
+            isContactShared: true,
+            aiFlag: '',
+            createdAt: Date.now(),
+          });
+          pushNotification({
+            userId: conv.adopterId,
+            type: NOTIFICATION_TYPE.ACCEPT,
+            content: '您的领养意向已被接受！对方已发送联系方式，请进入会话查看。',
+            relatedId: conversationId,
+          });
+        } else {
+          pushNotification({
+            userId: conv.adopterId,
+            type: NOTIFICATION_TYPE.ACCEPT,
+            content: '您的领养意向已被接受！',
+            relatedId: conversationId,
+          });
+        }
       } else {
         conversations.update(conversationId, { status: CONVERSATION_STATUS.REJECTED, updatedAt: Date.now() });
         messages.insert({
@@ -930,6 +961,229 @@ const SEED_SCIENCE_IMAGES = {
   sci_seed_2: '/static/pets/science-vet_1.jpg',
   sci_seed_3: '/static/pets/science-training_1.jpg',
 };
+
+/**
+ * 注入课堂演示账号及其预置业务数据（幂等）
+ *
+ * - 演示账号使用固定 openid（三端字段一致），保证多次登录始终命中同一账号；
+ * - 预置数据：送养方 3 条公开帖 + 1 条审核中帖、领养方 2 条收藏 / 1 个进行中会话 / 通知；
+ * - 已注入且账号存在时直接跳过；删除本地存储键 mock_demo_accounts_v1 可强制重建。
+ */
+export function seedDemoAccounts() {
+  const seeded = storage.get('mock_demo_accounts_v1', false);
+  const usersReady = DEMO_ACCOUNTS.every((a) => users.getById(a.userId));
+  if (seeded && usersReady) return;
+
+  const now = Date.now();
+  const adopter = getDemoAccount('adopter');
+  const publisher = getDemoAccount('publisher');
+
+  // 1. 账号（状态正常、无过期时间、无额外权限限制）
+  DEMO_ACCOUNTS.forEach((a, i) => {
+    const doc = {
+      _id: a.userId,
+      openidMP: a.openid,
+      openidH5: a.openid,
+      openidAPP: a.openid,
+      nickname: a.nickname,
+      avatar: '',
+      mobile: a.mobile,
+      birthday: '1995-06-18',
+      role: a.role,
+      isMinor: false,
+      ageVerified: true,
+      status: 'active',
+      profile: '课堂演示账号',
+      createdAt: now - 86400000 * (10 + i),
+      updatedAt: now,
+    };
+    if (users.getById(a.userId)) users.update(a.userId, doc);
+    else users.insert({ ...doc, loginCount: 0, lastLoginAt: 0 });
+  });
+
+  // 2. 送养方的待领养帖（含 1 条审核中，便于演示「我的发布」状态）
+  const demoPosts = [
+    {
+      _id: 'post_demo_1',
+      species: 'cat',
+      breed: '英国短毛猫',
+      age: 8,
+      gender: 'female',
+      healthStatus: ['vaccinated', 'neutered'],
+      location: { city: '深圳', district: '南山区' },
+      personality: '温顺亲人，喜欢晒太阳',
+      reason: '因工作调动无法继续照料，希望找到负责任的领养家庭。',
+      photos: ['/static/pets/cat-bsh.jpg'],
+      status: POST_STATUS.ADOPTABLE,
+      aiReviewStatus: AI_REVIEW_STATUS.PASS,
+      aiTags: ['猫', '疫苗', '绝育'],
+      summary: '英国短毛猫·温顺亲人',
+      viewCount: 36,
+      favoriteCount: 1,
+    },
+    {
+      _id: 'post_demo_2',
+      species: 'dog',
+      breed: '柯基',
+      age: 14,
+      gender: 'male',
+      healthStatus: ['vaccinated', 'dewormed'],
+      location: { city: '广州', district: '天河区' },
+      personality: '活泼好动，亲人不怕生',
+      reason: '家里空间有限，希望找到有院子或时间充裕的领养人。',
+      photos: ['/static/pets/dog-corgi.jpg'],
+      status: POST_STATUS.ADOPTABLE,
+      aiReviewStatus: AI_REVIEW_STATUS.PASS,
+      aiTags: ['狗', '疫苗', '驱虫'],
+      summary: '柯基·活泼好动',
+      viewCount: 21,
+      favoriteCount: 1,
+    },
+    {
+      _id: 'post_demo_3',
+      species: 'rabbit',
+      breed: '垂耳兔',
+      age: 6,
+      gender: 'female',
+      healthStatus: ['healthy'],
+      location: { city: '深圳', district: '福田区' },
+      personality: '安静乖巧，爱吃提摩西草',
+      reason: '室友对兔毛过敏，只能忍痛送养。',
+      photos: [PLACEHOLDER_COVER],
+      status: POST_STATUS.ADOPTABLE,
+      aiReviewStatus: AI_REVIEW_STATUS.PASS,
+      aiTags: ['兔子', '健康'],
+      summary: '垂耳兔·安静乖巧',
+      viewCount: 12,
+      favoriteCount: 0,
+    },
+    {
+      _id: 'post_demo_4',
+      species: 'cat',
+      breed: '橘猫',
+      age: 10,
+      gender: 'male',
+      healthStatus: ['vaccinated'],
+      location: { city: '深圳', district: '宝安区' },
+      personality: '贪吃粘人，适应力强',
+      reason: '原主人出国，希望给它找个长期陪伴的家庭。',
+      photos: ['/static/pets/cat-tabby.jpg'],
+      status: POST_STATUS.PENDING,
+      aiReviewStatus: AI_REVIEW_STATUS.REVIEW,
+      aiTags: [],
+      summary: '',
+      viewCount: 0,
+      favoriteCount: 0,
+    },
+  ];
+  demoPosts.forEach((p, i) => {
+    if (posts.getById(p._id)) return;
+    posts.insert({
+      authorId: publisher.userId,
+      ...p,
+      createdAt: now - 86400000 * (i + 1),
+      updatedAt: now - 86400000 * (i + 1),
+    });
+  });
+
+  // 3. 领养方收藏
+  [
+    ['fav_demo_1', 'post_demo_1'],
+    ['fav_demo_2', 'post_demo_2'],
+  ].forEach(([id, targetId], i) => {
+    if (favorites.getById(id)) return;
+    favorites.insert({
+      _id: id,
+      userId: adopter.userId,
+      targetType: 'post',
+      targetId,
+      createdAt: now - 3600000 * (6 + i),
+    });
+  });
+
+  // 4. 进行中的领养会话 + 聊天记录
+  if (!conversations.getById('conv_demo_1')) {
+    conversations.insert({
+      _id: 'conv_demo_1',
+      postId: 'post_demo_1',
+      adopterId: adopter.userId,
+      publisherId: publisher.userId,
+      status: CONVERSATION_STATUS.ACTIVE,
+      createdAt: now - 3600000 * 5,
+      updatedAt: now - 3600000 * 2,
+    });
+  }
+  const demoMessages = [
+    {
+      _id: 'msg_demo_1',
+      senderId: adopter.userId,
+      type: MESSAGE_TYPE.INTENT,
+      content: '我对该宠物有领养意向，希望能进一步了解～',
+      createdAt: now - 3600000 * 5,
+    },
+    {
+      _id: 'msg_demo_2',
+      senderId: publisher.userId,
+      type: MESSAGE_TYPE.TEXT,
+      content: '你好～猫咪已接种疫苗并绝育，性格很亲人，可以先聊聊你的养宠经验吗？',
+      createdAt: now - 3600000 * 4,
+    },
+    {
+      _id: 'msg_demo_3',
+      senderId: adopter.userId,
+      type: MESSAGE_TYPE.TEXT,
+      content: '有的，我之前养过猫，家里已封窗，随时可以安排线下看猫。',
+      createdAt: now - 3600000 * 2,
+    },
+  ];
+  demoMessages.forEach((m) => {
+    if (messages.getById(m._id)) return;
+    messages.insert({
+      conversationId: 'conv_demo_1',
+      contactEnc: '',
+      isContactShared: false,
+      aiFlag: '',
+      ...m,
+    });
+  });
+
+  // 5. 消息中心通知
+  const demoNotifications = [
+    {
+      _id: 'ntf_demo_1',
+      userId: publisher.userId,
+      type: NOTIFICATION_TYPE.INTENT,
+      content: '有人对您的帖子「英国短毛猫」发起领养意向',
+      relatedId: 'conv_demo_1',
+      read: false,
+      createdAt: now - 3600000 * 5,
+    },
+    {
+      _id: 'ntf_demo_2',
+      userId: publisher.userId,
+      type: NOTIFICATION_TYPE.SYSTEM,
+      content: '您发布的「柯基」已通过审核，正在公开展示。',
+      relatedId: 'post_demo_2',
+      read: false,
+      createdAt: now - 3600000 * 7,
+    },
+    {
+      _id: 'ntf_demo_3',
+      userId: adopter.userId,
+      type: NOTIFICATION_TYPE.SYSTEM,
+      content: '欢迎使用幸运锦鲤，课堂演示数据已就绪，可直接体验领养流程。',
+      relatedId: '',
+      read: false,
+      createdAt: now - 3600000 * 8,
+    },
+  ];
+  demoNotifications.forEach((n) => {
+    if (notifications.getById(n._id)) return;
+    notifications.insert(n);
+  });
+
+  storage.set('mock_demo_accounts_v1', true);
+}
 
 export function seedMockData() {
   if (storage.get('mock_seeded', false)) {
