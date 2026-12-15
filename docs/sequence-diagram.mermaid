@@ -1,34 +1,32 @@
-%% 4.1 发布 -> AI 审核 -> 展示
+%% 4.1 发布 -> AI 审核 -> 展示（与 server/src/routes.js 一致）
 sequenceDiagram
     actor U as 发帖人
     participant C as 前端(publish)
     participant P as post-create
-    participant R as review-trigger
-    participant G as ai-gateway
-    participant DB as 云数据库
+    participant AI as ai.reviewText(规则)
+    participant DB as SQLite
     participant N as notification
-    U->>C: 填写分步表单提交
+    U->>C: 填写 4 步表单提交
     C->>P: post-create(结构化字段+照片)
-    P->>DB: 写入 pet_posts(status=pending, aiReviewStatus=pending)
-    P->>R: review-trigger(targetType=post)
-    R->>G: complianceFilter(文本)
-    alt 命中极端敏感(猫狗食用等)
-        G-->>R: block + 上报
-        R->>DB: aiReviewStatus=blocked, review_records(高风险)
-        R->>N: 通知发帖人(拦截原因)
-    else 疑似/低置信度
-        G-->>R: review(打标)
-        R->>DB: aiReviewStatus=review -> 人工队列
+    P->>DB: 校验必填/手机号/未成年 -> 写入 pet_posts(status=pending)
+    P->>AI: complianceFilter(品种+性格+送养原因)
+    alt 命中极端敏感词
+        AI-->>P: block
+        P->>DB: aiReviewStatus=blocked, status=taken_down, review_records
+        P->>N: 通知发帖人（拦截原因，可申诉）
+    else 命中普通敏感词
+        AI-->>P: review
+        P->>DB: aiReviewStatus=review, status=pending
     else 通过
-        G-->>R: pass
-        R->>DB: aiReviewStatus=pass, status=adoptable
-        R->>G: 生成摘要/标签(D3)
+        AI-->>P: pass
+        P->>AI: generateSummary(摘要/标签)
+        P->>DB: aiReviewStatus=pass, status=adoptable
     end
-    P-->>C: 返回 aiReviewStatus
-    C-->>U: 审核中/已通过(<=5min 内自动可见)
+    P-->>C: 返回 aiReviewStatus 与帖子
+    C-->>U: 展示通过/审核中/拦截结果
     U->>C: 浏览列表
-    C->>DB: post-list(仅 adoptable+pass)
-    DB-->>C: 卡片列表
+    C->>DB: post-list（仅 adoptable + pass）
+    DB-->>C: 卡片列表（每页 10 条）
 
 %% 4.2 我要领养 -> 会话 -> 交换联系方式 -> 接受/拒绝
 sequenceDiagram
@@ -37,68 +35,77 @@ sequenceDiagram
     participant C as 前端(adopt/detail)
     participant CV as conversation
     participant M as message
-    participant DB as 云数据库
+    participant DB as SQLite
     participant N as notification
     A->>C: 点击[我要领养]
     C->>CV: conversation-create(postId)
-    CV->>DB: 创建会话(adopterId,publisherId)
-    CV->>N: 通知发帖人(新领养意向)
+    CV->>DB: 创建会话 + 意向卡消息
+    CV->>N: 站内通知发帖人（领养意向）
     A->>C: 输入文字/图片/联系方式
     C->>M: message-send(type, content/contactEnc)
-    M->>DB: 写入 messages(加密联系方式)
-    M->>N: 实时推送发帖人(uni-push/订阅消息)
-    P->>C: 打开会话，见联系方式卡
+    M->>DB: 写入 messages（联系方式 XOR+Base64 加密）
+    P->>C: 进入会话查看
     P->>C: 点击[接受]/[拒绝]
     C->>CV: conversation-decide(action)
-    CV->>DB: 会话状态回写 + 帖子状态(adopted 仅一次)
-    CV->>N: 通知领养人(结果)
-    Note over C: 发送/跳转平台外时弹 safety-tip-modal(Q1)
+    alt 接受
+        CV->>DB: 会话 accepted + 帖子 adopted（仅一次）+ 自动发送联系方式卡
+    else 拒绝
+        CV->>DB: 会话 rejected
+    end
+    CV->>N: 通知领养人（结果）
+    Note over C: 发送联系方式/引导性内容前弹 safety-tip-modal
 
 %% 4.3 AI 科普问答链路
 sequenceDiagram
     actor U as 用户
     participant C as 前端(ai-chat)
-    participant Q as ai-chat
-    participant G as ai-gateway
-    participant LLM as 免密钥大模型
-    participant DB as 云数据库
+    participant AI as services/ai.js
+    participant Q as 后端 ai-chat
+    participant DS as DeepSeek(可选)
+    participant DB as SQLite
     U->>C: 输入问题
-    C->>Q: ai-chat(sessionId, question)
-    Q->>DB: 校验 dailyCount(<=20) + 查历史
-    Q->>G: complianceFilter(question)
-    alt 违规/极端敏感
-        G-->>Q: 拦截 + 上报
-        Q-->>C: 提示「内容不合规」
+    C->>AI: 合规过滤 + 配额检查 + 上下文截断
+    alt 命中敏感词
+        AI-->>C: 拒绝并提示
+    else 配额超限
+        AI-->>C: 提示今日 20 次已用完
     else 合规
-        Q->>G: callLLM(系统提示词 qa.js + 截断上下文)
-        G->>LLM: 免密钥调用(无 key)
-        LLM-->>G: answer
-        G-->>Q: 后处理(加免责 + token 统计)
-        Q->>DB: 存 turns + dailyCount+1
-        Q-->>C: {answer, quotaLeft, disclaimer}
+        AI->>Q: ai-chat(question)
+        Q->>DB: 校验 ai_usage 日计数
+        alt 配置 DEEPSEEK_API_KEY
+            Q->>DS: chat/completions
+            DS-->>Q: answer
+        else 未配置
+            Q->>Q: 规则兜底回答
+        end
+        Q->>DB: 更新计数与上下文
+        Q-->>C: { answer, quotaLeft }
+        C-->>U: 气泡展示 + 免责声明
     end
 
-%% 4.4 举报 -> AI + 人工复核
+%% 4.4 举报 -> AI + 人工复核 -> 申诉
 sequenceDiagram
     actor U as 举报人
     participant C as 前端
-    participant RP as report
-    participant R as review-trigger
-    participant G as ai-gateway
-    participant DB as 云数据库
-    participant HR as human-review
+    participant RP as report-create
+    participant AI as ai.reviewText
+    participant DB as SQLite
+    participant HR as 运营复核台
     participant N as notification
-    U->>C: 选择原因+补充 -> 提交
-    C->>RP: report-create(target, reason, detail)
+    U->>C: 选择原因 + 补充说明 -> 提交
+    C->>RP: report-create(targetType,targetId,reason,detail)
     RP->>DB: 写 reports(status=pending)
-    RP->>R: review-trigger(targetType=report)
-    R->>G: 复核目标内容
-    alt 多次举报/高置信违规
-        G-->>R: block + 降权
-        R->>DB: 目标 status=taken_down, review_records
-    else 疑似
-        R->>DB: 进人工队列(review)
+    RP->>AI: 复核目标内容
+    AI-->>RP: block / review / pass
+    alt 高风险 或 同目标举报≥3
+        RP->>DB: 领养帖 status=taken_down + review_records
+    else 其他
+        RP->>DB: 仅记录，进入人工队列
     end
-    HR->>DB: operator 取队列(decision)
-    HR->>N: 通知举报人(结果)
-    Note over HR: 被拦截用户可在消息中心 appeal-create -> 24h 人工复核
+    RP->>N: 通知举报人（已受理）
+    HR->>DB: report-list 取待处理 -> human-review
+    HR->>N: 通知举报人（复核结果）
+    U->>C: 对拦截/下架内容发起申诉
+    C->>DB: appeal-create(原因+详细说明)
+    HR->>DB: appeal-list -> appeal-decide(通过/驳回)
+    HR->>N: 通知申诉人（结果）

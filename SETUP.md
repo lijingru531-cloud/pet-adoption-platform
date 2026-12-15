@@ -1,128 +1,209 @@
-# 幸运锦鲤 · 宠物领养与互助平台 — Sprint 1 工程说明
+# 幸运锦鲤 · 宠物领养与互助平台 — 工程说明（SETUP）
 
-> 技术栈：**uniapp (Vue3 + Vite) + Pinia + uView Plus + WorkBuddy 云服务抽象层**  
-> 范围：基础设施 + 登录 + 领养主链路 + AI 审核基础版（Sprint 1）  
-> 科普模块（B1/B2/B3）与地图模块（C1–C3）按规划留待 Sprint 2 / Sprint 4，本期仅预留目录与路由。
+> 技术栈：**uniapp（Vue3 + Vite）+ Pinia + uView Plus** ｜ 后端 **Node.js 22 + Express + SQLite（node:sqlite）**
+> 当前范围：领养主链路、科普与 AI 问答、会话与联系方式、举报/复核/申诉、个人中心、全局搜索均已实现；地图寻宠（P2）仅占位。
 
 ---
 
-## 1. 目录结构（落地于工作区根目录）
+## 1. 目录结构（实际）
 
 ```
-宠物领养与互助平台/
-├── index.html                 # H5 入口（Vite）
-├── package.json
-├── vite.config.js             # Vite + @alias '@' -> src
+01_宠物领养与互助平台/
+├── index.html                  # H5 入口
+├── package.json                # 前端脚本与依赖
+├── vite.config.js              # Vite + uni 插件；@ -> src
+├── vitest.config.js            # 单元测试配置（tests/**/*.test.js）
 ├── jsconfig.json
-├── manifest.json              # 多端配置（小程序 AppId / H5 / App）
-├── pages.json                 # 路由 + TabBar + easycom(uView/uni-ui)
+├── .env.example                # 前端环境变量模板
 ├── SETUP.md
-└── src/
-    ├── main.js                # 入口：挂载 Pinia、uView、初始化登录态
-    ├── App.vue                # 应用根，未读红点初始化
-    ├── uni.scss / styles/global.scss
-    ├── env/                   # 环境配置（USE_MOCK 开关、端点、限额）
-    ├── constants/             # 错误码 / 枚举 / 业务常量
-    ├── utils/                 # request 网关、auth 适配、upload、crypto、minor、format
-    ├── prompts/               # AI 提示词集中管理（review/qa/summary）
-    ├── services/              # ★ 后端抽象层（Mock / 云端 二选一）
-    │   ├── storage.js         # 本地存储（Mock 数据库）
-    │   ├── ai.js              # ★ AI 网关：合规过滤/日限频/上下文截断/审核/问答
-    │   ├── mock.js            # 本地 Mock 后端（离线可运行，含种子数据）
-    │   ├── cloud.js           # 云端实现（函数名/参数与架构设计一致）
-    │   └── index.js           # 选择器：按 ENV.USE_MOCK 切换
-    ├── api/                   # 业务门面（页面/store 统一调用入口）
-    ├── store/                 # Pinia：user / post / conversation / ai
-    ├── components/            # post-card / filter-bar / chat-bubble / safety-tip-modal / report-modal / empty-state / map-picker(占位)
-    └── pages/                 # home / adopt / publish / science(占位) / message / mine / lostpet(占位) / login
+├── design/                     # 静态设计原型（prototype-v2.html + assets）
+├── docs/                       # PRD、架构设计、时序/类图、演示账号说明
+├── src/
+│   ├── main.js / App.vue
+│   ├── pages.json              # 页面路由 + TabBar + easycom
+│   ├── manifest.json
+│   ├── env/                    # 运行配置（USE_MOCK / 端点 / 配额）
+│   ├── constants/              # 错误码、枚举、物种与品种、演示账号
+│   ├── utils/                  # request、auth、crypto、minor、region、upload、format
+│   ├── prompts/                # AI 提示词（review / qa / summary）
+│   ├── services/               # 后端抽象层：mock.js / cloud.js / index.js / ai.js / deepseek.js
+│   ├── api/                    # 业务门面（页面与 store 统一入口）
+│   ├── store/                  # Pinia：user / post / conversation / science
+│   ├── components/             # post-card、filter-bar、chat-bubble、report-modal 等
+│   ├── pages/                  # home / adopt / publish / science / message / mine / search / admin / login
+│   ├── styles/ + uni.scss
+│   └── static/                 # tabbar 图标、宠物与科普图片
+├── server/                     # 本地后端（可选）
+│   ├── package.json
+│   ├── .env.example
+│   ├── src/                    # index.js / routes.js / db.js / seed.js / ai.js / config.js …
+│   ├── data/                   # SQLite 数据库（运行时生成）
+│   └── uploads/                # 上传图片（运行时生成）
+└── tests/                      # Vitest 用例（16 个文件 / 222 个用例）
 ```
 
 ---
 
-## 2. 安装依赖
+## 2. 环境要求
+
+- Node.js **≥ 22.5**（后端使用内置 `node:sqlite`，低版本无法启动）。
+- npm（随 Node 安装）。
+- 微信小程序调试需微信开发者工具；App 端需 HBuilderX 或云打包。
+
+---
+
+## 3. 安装与启动
+
+### 3.1 前端
 
 ```bash
-# 使用 HBuilderX 打开本目录，或命令行用 uni 脚手架：
 npm install
-# 若需 H5/小程序/App 构建，确保已安装对应平台依赖（@dcloudio/uni-h5、@dcloudio/uni-mp-weixin 等已在 package.json）
+npm run dev:h5          # http://localhost:5173
 ```
 
-> 未安装依赖时不影响源码审阅；首次 `npm install` 可能因平台包体积较大耗时数分钟。
-
----
-
-## 3. 运行 / 构建三端
+其他端：
 
 ```bash
-# 微信小程序（需微信开发者工具 + 配置 manifest.json 中 mp-weixin.appid）
-npm run dev:mp-weixin
-npm run build:mp-weixin
-
-# H5
-npm run dev:h5
-npm run build:h5
-
-# App（需 HBuilderX 或云端打包）
-npm run dev:app
-npm run build:app
+npm run dev:mp-weixin   # 微信小程序（需在 manifest.json 配置 appid）
+npm run dev:app         # App
 ```
 
----
+### 3.2 后端（可选，用于真实接口联调）
 
-## 4. Mock 与真实云端切换
-
-所有后端调用经 `src/services/index.js` 统一出口；底层 `mock.js`（本地存储模拟）与 `cloud.js`（真实云函数）接口契约完全一致，仅由 `src/env/config.js` 的开关决定：
-
-```js
-// src/env/config.js
-export default {
-  USE_MOCK: true,          // true=本地 Mock；改为 false 即走真实云端
-  CLOUD_BASE_URL: '',      // 真实云端函数统一入口（WorkBuddy cloud-service）
-  AI_DAILY_QUOTA: 20,      // 单用户每日 AI 调用上限
-  ENABLE_MAP: false,       // 地图模块（P2）开关
-  MINOR_RESTRICT: true,    // 未成年限制发布/领养
-}
+```bash
+cd server
+npm install
+npm start               # http://localhost:3000
+# 开发热重载：npm run dev
 ```
 
-- **Mock 模式（默认）**：无需任何后端，前端可完整离线运行与演示（含种子帖子、模拟登录、模拟 AI 审核）。
-- **云端模式**：将 `USE_MOCK` 置 `false`，并填写 `CLOUD_BASE_URL`；`src/services/cloud.js` 已按架构设计 §3.3 的函数名/参数（`auth-login`、`post-create`、`conversation-create`、`message-send`、`conversation-decide`、`report-create`、`ai-chat` …）封装 `uni.request`，云端侧实现对应云函数即可无缝接入。
+后端启动时会自动建表并幂等注入演示数据（可通过 `SEED_DEMO_DATA=false` 关闭）。数据库文件默认 `server/data/pet_adoption.db`。
+
+### 3.3 前端切换到本地后端
+
+在项目根目录 `.env.local`（或 `.env`）中设置：
+
+```ini
+VITE_USE_MOCK=false
+VITE_CLOUD_BASE_URL=http://localhost:3000
+```
+
+`src/utils/request.js` 会把接口名拼成 `${CLOUD_BASE_URL}/${函数名}` 发起 `POST`（如 `POST http://localhost:3000/post-list`）。
+
+> 默认（未配置或 `VITE_USE_MOCK=true`）使用 `src/services/mock.js`，数据存浏览器本地存储，无需后端即可完整演示。
 
 ---
 
-## 5. AI 管理员网关接入说明（`services/ai.js`）
+## 4. 运行模式与优先级
 
-遵循架构设计 §1.4「AI 网关单一出入口」原则，前端/审核服务永不直接调用大模型：
+`src/services/index.js` 的选择逻辑：
 
-| 能力     | 实现                                         | 说明                                                           |
-| ------ | ------------------------------------------ | ------------------------------------------------------------ |
-| 合规前置过滤 | `complianceFilter(text)`                   | 极端敏感词（食用猫狗等）命中即 **block + 上报**；普通敏感词命中即 **review（转人工）**      |
-| 日限频    | `enforceQuota(userId)`                     | 按 `userId + 日期` 计数，默认 20 次/日（架构设计 1.4），超限返回 `QUOTA_EXCEEDED` |
-| 上下文截断  | `truncateContext(turns)`                   | 保留最近 10 轮且 ≤4000 字符（可配）                                      |
-| 文本审核   | `reviewText({targetType, targetId, text})` | 发帖时由 `post.create` 内部触发，写入审核记录（可审计）                          |
-| 摘要/标签  | `generateSummary(text)`                    | D3 占位，云端模式经 ai-gateway 生成                                    |
-| 科普问答   | `chat({userId, question})`                 | 仅打通网关调用占位，问答 UI 属 Sprint 2                                   |
+| 配置 | 数据来源 | AI 来源 |
+| --- | --- | --- |
+| `USE_MOCK=true`（默认） | Mock（浏览器存储） | 本地规则；若配置了 `VITE_DEEPSEEK_API_KEY` 则优先直连 DeepSeek |
+| `USE_MOCK=false` + `CLOUD_BASE_URL` 非空 | 该地址的真实后端 | 后端 `/ai-chat`（后端再决定 DeepSeek 或规则） |
+| `USE_MOCK=false` + 无 `CLOUD_BASE_URL` + 有 `VITE_DEEPSEEK_API_KEY` | Mock（本地存储） | 前端直连 DeepSeek |
 
-**接入真实免密钥大模型**：云端模式由 `cloud.js` 的 `ai-chat` 云函数内部调用平台 ai-gateway（密钥由平台托管，前端不持有），`services/ai.js` 的 `chat()` 在云端模式直接委托该云函数，无需改动业务代码。
-
-**图片审核（已知限制）**：`reviewImages()` 为占位实现，打印 `pendingApi: true` 并标注 `TODO`。免密钥大模型大概率不支持图片识别，需搭配内容安全 API（微信 `imgSecCheck` / 云厂商）后填充（见 §7）。
+⚠️ 前端直连会把 API Key 打包进产物，**仅限本地调试**；生产请只配置后端 `DEEPSEEK_API_KEY`。
 
 ---
 
-## 6. 关键合规点落地
+## 5. 环境变量
 
-- **联系方式隐私**：会话中联系方式经 `utils/crypto.js` 加密为 `contactEnc` 存储，仅会话双方可见，详情/列表不返回（隐私合规 7.5）。
-- **未成年限制**：`utils/minor.js` 提供年龄判定占位；`MINOR_RESTRICT=true` 时限制发布/领养（实名校验待接入）。
-- **平台外沟通安全提示**：会话发送联系方式和引导性文案前弹 `safety-tip-modal`（Q1）。
-- **地图**：本期不做，仅 `map-picker.vue` 占位，街道级模糊预留。
+### 5.1 前端（`.env.local` / `.env`）
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `VITE_USE_MOCK` | `true` | `true`=本地 Mock；`false`=走真实后端或直连 |
+| `VITE_CLOUD_BASE_URL` | 空 | 后端统一入口，如 `http://localhost:3000` |
+| `VITE_DEEPSEEK_API_KEY` | 空 | 仅本地调试用的前端直连密钥 |
+| `VITE_DEEPSEEK_BASE_URL` | `https://api.deepseek.com/v1` | 直连地址 |
+| `VITE_DEEPSEEK_MODEL` | `deepseek-chat` | 模型名 |
+
+前端另有固定配置：`AI_DAILY_QUOTA=20`、`MAX_CONTEXT_TURNS=10`、`MAX_CONTEXT_TOKENS=4000`、`MAX_PHOTOS=6`、`MINOR_RESTRICT=true`、`ENABLE_MAP=false`（见 `src/env/config.js`）。
+
+### 5.2 后端（`server/.env`）
+
+| 变量 | 默认 | 说明 |
+| --- | --- | --- |
+| `PORT` | `3000` | 监听端口 |
+| `JWT_SECRET` | 本地默认值 | 生产必须替换 |
+| `JWT_EXPIRES_IN` | `7d` | Token 有效期 |
+| `DB_FILE` | `./data/pet_adoption.db` | SQLite 路径 |
+| `SEED_DEMO_DATA` | `true` | 启动时注入演示数据（幂等） |
+| `SMS_MOCK_CODE` | `000000` | 演示短信验证码 |
+| `AI_DAILY_QUOTA` | `20` | 单用户每日 AI 调用上限 |
+| `MAX_CONTEXT_TURNS` / `MAX_CONTEXT_TOKENS` | `10` / `4000` | 问答上下文限制 |
+| `DEEPSEEK_API_KEY` | 空 | 留空则 AI 摘要/问答走规则兜底 |
+| `DEEPSEEK_BASE_URL` / `DEEPSEEK_MODEL` | DeepSeek 官方 / `deepseek-chat` | 模型配置 |
 
 ---
 
-## 7. 已知限制与待办（Top 5）
+## 6. 演示账号
 
-1. **图片审核未接入**：`services/ai.js#reviewImages` 为占位（TODO），需接入内容安全 API（微信 imgSecCheck / 云厂商）。
-2. **H5 / App 登录需主体资质**：微信 H5 授权需**公众号服务号**资质；App 需**企业主体 + 开放平台费用 + Universal Link**（待确认项 9.2/9.3），否则走手机号兜底登录。
-3. **未成年实名校验占位**：`utils/minor.js` 仅做年龄判定，真实身份证 OCR / 微信实名方案待定（待确认项 9.4）。
-4. **免密钥大模型能力边界未联调**：模型名、多模态、速率上限需在接入前确认（待确认项 9.6）；当前 Mock 为规则判定。
-5. **科普 / 地图业务未实现**：`science/*`、`lostpet/*` 仅占位页 + 预留 `api/science.js`、`api/lostpet.js` 接口，待 Sprint 2 / Sprint 4 填充。
+| 手机号 | 验证码 | 昵称 | 用途 |
+| --- | --- | --- | --- |
+| 13800001001 | 000000 | 演示·领养人小李 | 浏览筛选、收藏、发起领养、聊天 |
+| 13800001002 | 000000 | 演示·送养人小王 | 我的发布、接受/拒绝意向、通知 |
 
-> 其余非 P0 项（推送细化、短信服务商选型、地图厂商 Key）见架构设计 §9 待明确事项。
+- Mock 环境：登录页「课堂演示账号」一键登录。
+- 本地后端环境：登录后绑定上述手机号（验证码 `000000`），后端种子已预置同号账号与业务数据。
+- 详见 [docs/演示账号配置说明.md](./docs/演示账号配置说明.md)。
+
+---
+
+## 7. 测试与构建
+
+```bash
+npm test                # Vitest：16 个文件、222 个用例
+npm run build:h5        # H5 生产构建（输出 dist/build/h5）
+npm run build:mp-weixin # 微信小程序构建
+npm run build:app       # App 构建
+```
+
+测试覆盖：常量、格式化、登录与加密、未成年判断、上传存储、Mock 服务主流程、API 门面、科普、演示账号、边界场景。
+后端接口可通过启动 `server` 后直接 `POST` 验证（见第 9 节）。
+
+---
+
+## 8. 已实现 / 未实现边界
+
+**已实现**
+- 领养：发布（4 步表单）、列表筛选（物种/品种/年龄/疫苗/绝育）、关键词、详情、收藏、状态管理（待领养/已预定/已领养/已撤下）、举报。
+- 会话：发起意向、文字/图片/联系方式消息、接受/拒绝、接受时自动发送加密联系方式、会话列表分「全部/我发起的/我收到的」。
+- 科普：发布（自动分类）、分类/标签/搜索、详情、收藏（本地）、AI 问答（配额 20/日、免责声明）。
+- 治理：AI 三态文本审核、审核记录、举报复核、申诉处理、通知中心。
+- 账号：登录、手机号绑定与合并、资料编辑、未成年按生日拦截。
+
+**未实现（占位）**
+- 地图寻宠：`pages/lostpet/index.vue` 未注册路由，`api/lostpet.js` 返回占位；`components/map-picker.vue` 无引用。
+- 图片内容审核：`/image-review` 固定返回「待接入」。
+- 实时推送、订阅消息、运营报表、真实实名认证、HTTPS/限流/签名防刷。
+
+---
+
+## 9. 常用后端接口（POST）
+
+`auth-login`、`auth-bindMobile`、`auth-profile`、`auth-update`、
+`post-create`、`post-list`、`post-detail`、`post-update-status`、`post-favorite`、`post-mine`、`post-favorites`、
+`science-create`、`science-list`、`science-detail`、`science-tags`、
+`conversation-create`、`conversation-list`、`conversation-detail`、`message-list`、`message-send`、`conversation-decide`、
+`notification-list`、`notification-unread`、`notification-read`、
+`report-create`、`report-list`、`human-review`、`review-records`、
+`appeal-create`、`appeal-list`、`appeal-mine`、`appeal-decide`、
+`ai-chat`、`image-review`、`upload`。
+
+统一响应：`{ code, data, msg }`；除登录/列表/详情等公开接口外需 `Authorization: Bearer <token>`。
+
+---
+
+## 10. 常见问题
+
+| 问题 | 处理 |
+| --- | --- |
+| 端口被占用 | 前端改 `vite.config.js` 的 `server.port`；后端改 `PORT` |
+| 想重置后端数据 | 停止服务，删除 `server/data/pet_adoption.db` 后重启，自动重新建表与注入种子 |
+| 想重置 Mock 数据 | 清除浏览器站点数据后刷新，演示账号与种子数据自动重建 |
+| 页面提示「需先绑定手机号」 | 发布/领养/聊天前需在登录页绑定手机号（验证码 `000000`） |
+| 未满 18 岁无法发布 | 资料中填写成年生日，或在后端关闭 `MINOR_RESTRICT` 验证流程 |
+| H5 页面空白/一直 loading | 检查 `VITE_CLOUD_BASE_URL` 是否可达；Mock 模式下确认未被误设为 `USE_MOCK=false` |
