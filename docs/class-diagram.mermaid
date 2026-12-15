@@ -1,4 +1,5 @@
 classDiagram
+    %% 与 server/src/db.js 的 SQLite 表结构一致
     class User {
         +String _id
         +String openidMP
@@ -8,6 +9,7 @@ classDiagram
         +String mobile PK
         +String nickname
         +String avatar
+        +String birthday
         +String role
         +Boolean isMinor
         +Boolean ageVerified
@@ -22,7 +24,7 @@ classDiagram
         +String breed
         +Number age
         +String gender
-        +String healthStatus
+        +String[] healthStatus
         +Object location
         +String personality
         +String reason
@@ -33,6 +35,19 @@ classDiagram
         +String summary
         +Number viewCount
         +Number favoriteCount
+        +Date createdAt
+    }
+    class SciencePost {
+        +String _id
+        +String authorId
+        +String title
+        +String category
+        +String cover
+        +String content
+        +String summary
+        +String[] tags
+        +Number views
+        +String status
         +Date createdAt
     }
     class Conversation {
@@ -51,27 +66,9 @@ classDiagram
         +String type
         +String content
         +String contactEnc
+        +String contactType
         +Boolean isContactShared
         +String aiFlag
-        +Date createdAt
-    }
-    class SciencePost {
-        +String _id
-        +String authorId
-        +String title
-        +String content
-        +String[] images
-        +String category
-        +String[] tags
-        +String aiReviewStatus
-        +Date createdAt
-    }
-    class AiChatSession {
-        +String _id
-        +String userId
-        +Object[] turns
-        +Number dailyCount
-        +String date
         +Date createdAt
     }
     class ReviewRecord {
@@ -95,17 +92,20 @@ classDiagram
         +String detail
         +String status
         +String aiResult
+        +String priority
         +String handlerId
         +Date createdAt
     }
     class Appeal {
         +String _id
         +String userId
-        +String targetType
-        +String targetId
+        +String reviewRecordId
+        +String postId
         +String reason
+        +String detail
         +String status
-        +String handlerId
+        +String handlerNote
+        +Date reviewedAt
         +Date createdAt
     }
     class Favorite {
@@ -124,28 +124,17 @@ classDiagram
         +String relatedId
         +Date createdAt
     }
-    class LostPetMark {
+    class AiUsage {
+        +String userId PK
+        +String date PK
+        +Number count
+    }
+    class AiChatSession {
         +String _id
         +String userId
-        +Object locationFuzzy
-        +String petDesc
-        +String[] photos
-        +Date lostTime
-        +String status
+        +Object[] turns
+        +String date
         +Date createdAt
-    }
-    class AiGateway {
-        <<service>>
-        +complianceFilter(text)
-        +enforceQuota(userId)
-        +truncateContext(turns)
-        +callLLM(prompt)
-        +postProcess(answer)
-    }
-    class ReviewTrigger {
-        <<service>>
-        +reviewText(target)
-        +flagOrBlock(result)
     }
 
     User "1" *-- "0..*" PetPost : 发布
@@ -156,11 +145,12 @@ classDiagram
     User "1" *-- "0..*" Favorite : 收藏
     User "1" *-- "0..*" Notification : 接收
     User "1" *-- "0..*" AiChatSession : 发起
+    User "1" *-- "0..*" AiUsage : 配额
     PetPost "1" *-- "0..*" ReviewRecord : 审核
     SciencePost "1" *-- "0..*" ReviewRecord : 审核
     Report "1" *-- "0..*" ReviewRecord : 复核
     User "1" *-- "0..*" Report : 举报
     User "1" *-- "0..*" Appeal : 申诉
-    User "1" *-- "0..*" LostPetMark : 标注
-    ReviewTrigger ..> AiGateway : 调用
-    AiChatSession ..> AiGateway : 调用
+
+    note for AiChatSession "问答上下文，保留最近 10 轮"
+    note for AiUsage "按 userId+date 计数，默认 20 次/日"
