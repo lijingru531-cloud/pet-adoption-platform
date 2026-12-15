@@ -32,14 +32,17 @@ function handleAuthExpired(msg) {
 
 function showLoading(title = '加载中') {
   loadingCount += 1;
-  if (loadingCount === 1) uni.showLoading({ title, mask: true });
+  // H5 端 uni.showLoading 未实现（undefined），需做平台能力探测，避免直接调用抛错
+  if (loadingCount === 1 && typeof uni.showLoading === 'function') {
+    uni.showLoading({ title, mask: true });
+  }
 }
 
 function hideLoading() {
   loadingCount -= 1;
   if (loadingCount <= 0) {
     loadingCount = 0;
-    uni.hideLoading();
+    if (typeof uni.hideLoading === 'function') uni.hideLoading();
   }
 }
 
@@ -57,9 +60,9 @@ function buildSign(payload) {
  * @param {boolean} [options.auth=true] 是否携带 token
  * @param {boolean} [options.showLoading=true]
  */
-export function request({ url, method = 'POST', data = {}, auth = true, showLoading = true }) {
+export function request({ url, method = 'POST', data = {}, auth = true, showLoading: withLoading = true }) {
   return new Promise((resolve, reject) => {
-    if (showLoading) showLoading();
+    if (withLoading) showLoading();
     const token = uni.getStorageSync('token') || '';
     const header = {
       'Content-Type': 'application/json',
@@ -103,7 +106,7 @@ export function request({ url, method = 'POST', data = {}, auth = true, showLoad
         );
       },
       complete: () => {
-        if (showLoading) hideLoading();
+        if (withLoading) hideLoading();
       },
     });
   });

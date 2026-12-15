@@ -123,6 +123,7 @@ import ReportModal from '@/components/report-modal.vue';
 import {
   POST_STATUS_LABEL,
   GENDER_LABEL,
+  HEALTH_STATUS,
   HEALTH_STATUS_LABEL,
 } from '@/constants/enum';
 import { PLACEHOLDER_COVER } from '@/constants/appInfo';
@@ -150,9 +151,13 @@ const statusClass = computed(() => {
 const genderLabel = computed(() => GENDER_LABEL[post.value.gender] || '');
 const ageText = computed(() => formatAge(post.value.age));
 const locationText = computed(() => formatLocation(post.value.location));
-const healthList = computed(() =>
-  (post.value.healthStatus || []).map((h) => HEALTH_STATUS_LABEL[h]).filter(Boolean)
-);
+const healthList = computed(() => {
+  const status = post.value.healthStatus || [];
+  const labels = status.map((h) => HEALTH_STATUS_LABEL[h]).filter(Boolean);
+  if (!status.includes(HEALTH_STATUS.VACCINATED)) labels.push('未接种疫苗');
+  if (!status.includes(HEALTH_STATUS.NEUTERED)) labels.push('未绝育');
+  return labels;
+});
 const isAuthor = computed(() => userStore.user && post.value.authorId === userStore.user._id);
 
 onLoad((query) => {
