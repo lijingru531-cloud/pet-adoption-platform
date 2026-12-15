@@ -1,0 +1,22 @@
+{
+  "name": "pet-adoption-server",
+  "version": "1.0.0",
+  "description": "幸运锦鲤 · 宠物领养与互助平台 后端（Express + SQLite，接口契约与前端 services/cloud.js 完全一致）",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "seed": "node src/seed.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "multer": "^2.5.0"
+  }
+}
